@@ -34,19 +34,19 @@
     "test:invitations": "RUN_INVITATION_TESTS=true vitest run src/lib/security/invitation-management.integration.test.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1163.0",
-    "@better-auth/core": "1.7.18",
-    "@better-auth/oauth-provider": "1.7.18",
+    "@aws-sdk/client-s3": "^3.1181.0",
+    "@better-auth/core": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "better-auth": "1.7.18",
+    "better-auth": "1.7.29",
     "dotenv": "17.4.2",
-    "next": "16.4.5",
-    "nodemailer": "^10.1.4",
+    "next": "16.4.6",
+    "nodemailer": "^10.6.2",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
