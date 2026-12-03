@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminUsernameForm } from "@/components/admin-username-form";
 import { AdminIdentityDetailsForm } from "@/components/admin-identity-details-form";
+import { AdminPasswordResetForm } from "@/components/admin-password-reset-form";
 import { AdminError } from "@/components/admin-feedback";
 import { ConfirmAction } from "@/components/confirm-action";
 
@@ -30,6 +31,7 @@ export function AdminMemberDetails({ initialUser, isSelf }: { initialUser: Membe
   return <div className="admin-member-details">
     <section className="admin-detail-row"><div><h2>登录用户名</h2><p className="admin-copy">用于登录 HFLive 账号。</p></div><AdminUsernameForm userId={user.id} username={user.username} onUpdated={(username) => { setUser((current) => ({ ...current, username })); router.refresh(); }} /></section>
     <section className="admin-detail-row"><div><h2>身份资料</h2><p className="admin-copy">由管理员维护的标签和真名。</p></div><AdminIdentityDetailsForm userId={user.id} identityLabel={user.identityLabel} realName={user.realName} onUpdated={(details) => { setUser((current) => ({ ...current, ...details })); router.refresh(); }} /></section>
+    <AdminPasswordResetForm userId={user.id} name={user.name} isSelf={isSelf} />
     <section className="admin-detail-row"><div><h2>账号状态</h2><p className="admin-copy">{user.platformRole === "ADMIN" ? "平台管理员" : "组织成员"}</p></div><div>
       <span className={user.accountStatus === "ACTIVE" ? "badge" : "badge danger"}>{user.accountStatus === "ACTIVE" ? "正常" : "已停用"}</span>
       <p className="field-help">{isSelf ? "这是你当前使用的账号，不能停用。" : "停用后无法继续登录，当前平台会话会被撤销。"}</p>

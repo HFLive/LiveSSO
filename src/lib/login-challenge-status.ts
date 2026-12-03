@@ -1,5 +1,15 @@
 export type LoginChallengeStatus = { serverTime: number; maskedEmail: string; expiresAt: string; resendAt: string; remainingAttempts: number; canResend: boolean };
 
+export const LOGIN_CHALLENGE_COOKIE = "hflive_login_challenge";
+
+export function loginChallengeCookieName(challengeId?: string) {
+  return challengeId ? `${LOGIN_CHALLENGE_COOKIE}_${challengeId}` : LOGIN_CHALLENGE_COOKIE;
+}
+
+export function loginChallengeCallbackKey(challengeId?: string) {
+  return challengeId ? `hflive-login-callback:${challengeId}` : "hflive-login-callback";
+}
+
 export const loginChallengeErrors: Record<string, string> = {
   INVALID_OTP: "验证码不正确，请检查最新收到的邮件后重新输入。",
   INVALID_CHALLENGE: "此次登录验证已失效，请重新登录。",

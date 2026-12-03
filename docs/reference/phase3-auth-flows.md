@@ -19,6 +19,7 @@
 ## 登录与风险 challenge
 
 浏览器只调用 `/api/auth/hflive/sign-in`。服务端统一规范化用户名/邮箱，验证密码和 `accountStatus`，失败响应不区分账号不存在、密码错误或账号停用。
+表单提交前检查去掉首尾空格后的用户名或邮箱，并区分 HTTP 400 输入格式错误、HTTP 429 尝试过频和请求超时。
 
 当登录由 OAuth/OIDC authorize 发起时，登录页把原始同源授权查询恢复为
 `/api/auth/oauth2/authorize?...` 回跳地址。该地址同时覆盖直接登录和邮箱 OTP 路径，
@@ -42,16 +43,18 @@ OIDC authorize 请求，不再次显示用户名和密码表单；外部 `callba
 
 ### 验证状态与重发
 
+- 每次需要验证码的登录响应均带有验证请求 ID，验证页、状态查询、重发和提交验证码均携带该 ID。服务端要求对应的 HttpOnly Cookie 同时匹配该记录。回跳地址在发起登录的标签页内按请求 ID 保存。上线前已发出的验证仍可通过原页面和原 Cookie 完成。回滚时，新版发出的未完成验证需从登录页重新发起。
 - `/verify-login` 在服务端用 HttpOnly challenge Cookie 读取有效请求；没有有效绑定、已消费、停用账号、过期或锁定时不声称邮件已发送。只向浏览器传递脱敏邮箱、期限、冷却时间、剩余尝试次数和服务端时间。
 - `GET /api/auth/hflive/challenge/status` 读取相同状态，成功响应为 `private, no-store`；未知绑定不返回邮箱。该端点按 IP 每分钟最多 30 次。
 - `POST /api/auth/hflive/challenge/resend` 只接受有效绑定，每个 challenge 最多重发 3 次，初次发送和每次重发之间至少间隔 60 秒；冷却与次数使用现有 PostgreSQL `RateLimit` 表保存。端点另按 IP 每分钟最多 3 次。密码登录、验证、重发及退出 hook 显式校验既有 trusted origins，不接受任意跨站请求。
 - 重发与验证共享 challenge 行锁，更新 OTP 摘要时不延长原 10 分钟有效期、不重置最多 5 次的尝试额度。旧码在新码生成后失效；投递失败时，仅在请求仍为 pending 且摘要未再次变化时恢复原摘要，冷却和重发计数保留。初次发送失败则取消 challenge，不把浏览器送入“已发送”页面。未修改 schema，无新增 migration。
 - 输错 OTP 返回 `INVALID_OTP`，过期/锁定分别返回 `CHALLENGE_EXPIRED` / `CHALLENGE_LOCKED`；无效、已消费或停用账号保持通用 `INVALID_CHALLENGE`。这些状态只针对密码验证后已持有绑定的浏览器。登录密码失败的枚举保护保持不变。
+- 验证码消费、Better Auth 会话创建、受信设备写入与成功审计在同一 PostgreSQL 事务提交。事务失败时，有效验证码可继续重试。提交后通过响应设置会话 Cookie，登录安全提醒由 Next.js 在响应发出后尝试发送。
 - 验证与找回/重置密码表单处理网络异常和超时并恢复按钮；只有请求被服务端接受后才显示通用恢复结果。返回登录时可保留原同源授权回跳。
 
 ### 主动退出与切换账号
 
-账号菜单使用 Better Auth `/sign-out` 撤销当前浏览器的统一账号会话。退出前取消当前 Cookie 绑定的 pending challenge，退出后删除 challenge Cookie；切换账号完成相同退出流程后进入登录页。受信设备凭据、其他浏览器会话和各应用的本地会话继续遵循原策略，不扩大全局登出范围。既有 session Cookie、issuer、JWKS 与 token TTL 均保持原配置；回滚 UI 不需要数据迁移，新建的重发限流记录可按既有限流保留策略清理。
+账号菜单使用 Better Auth `/sign-out` 撤销当前浏览器的统一账号会话。退出前取消当前浏览器各验证 Cookie 绑定的 pending challenge，退出后删除相应 Cookie。切换账号完成相同退出流程后进入登录页。受信设备凭据、其他浏览器会话和各应用的本地会话继续遵循原策略。既有 session Cookie、issuer、JWKS 与 token TTL 均保持原配置。回滚 UI 不需要数据迁移，重发限流记录可按既有限流保留策略清理。
 
 ### 会话保留
 
@@ -68,6 +71,13 @@ OIDC authorize 请求，不再次显示用户名和密码表单；外部 `callba
 找回密码复用 Better Auth 单次 reset token。邮件关闭时，在查询账号前对所有邮箱统一返回不可用；已启用但投递失败时，记录不含邮箱、链接或 token 的审计，已知与未知账号继续返回相同的提交结果。界面只确认请求已提交，不保证邮件已送达。token 有效期 1 小时，重置后撤销全部现有会话并尝试发送安全提醒。邀请创建、风险 OTP、账号创建和密码重置均发送相应事务邮件或安全提醒。
 
 已登录用户在 `/profile` 的“密码”行可输入当前密码和新密码进行修改，使用 Better Auth `/change-password`，并撤销其他 HFLive Auth 会话。来自 LiveBoard 的资料页链接带 `action=password`，登录后仍保留该参数并打开改密弹窗。新密码长度为 12–128 个字符；忘记当前密码时继续使用邮件找回流程。
+
+### 管理员重置
+
+- 在 `/admin/members/{userId}` 打开成员资料，选择“重置密码”，两次输入 12–128 个字符的新密码并确认。管理员本人可从同一行进入自己的资料页。
+- 同源 `POST /api/admin/users/{userId}/reset-password` 接收 `newPassword`，成功时返回 `204`。服务端在写入事务中复核操作者的有效会话和活跃管理员权限，并使用 Better Auth 生成密码摘要。目标账号沿用原有账号状态，停用成员仍须等管理员恢复账号才能登录。
+- 同一事务撤销目标账号的全部现有 HFLive Auth 会话和受信设备，取消待验证登录和邮箱更改，使此前签发的找回密码链接失效，并写入高影响审计 `user.password.reset`。审计仅记录操作者、目标账号及结果等操作信息。
+- 启用邮件时，提交后尝试发送安全提醒，提醒正文只说明已发生的操作。管理员通过安全渠道把新密码交给成员。邮件关闭或投递失败时，已提交的重置继续生效。
 
 官方生产必须启用邮件。自部署可显式设置 `MAIL_ENABLED=false`：邀请和找回密码不可用；风险规则仍会记录，但密码正确时以 `mailDegraded=true` 审计后登录，不会伪装成已经发送 OTP。该模式只用于明确接受能力降级的自部署环境。
 

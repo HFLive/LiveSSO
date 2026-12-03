@@ -82,6 +82,7 @@ jobs:
           pnpm test:phase5
           pnpm test:email-change
           pnpm test:username
+          pnpm test:admin-password-reset
           pnpm test:invitations
       - name: Show dependency logs on failure
         if: failure()

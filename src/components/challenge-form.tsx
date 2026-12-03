@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { loginChallengeErrors, type LoginChallengeStatus } from "@/lib/login-challenge-status";
+import { loginChallengeCallbackKey, loginChallengeErrors, type LoginChallengeStatus } from "@/lib/login-challenge-status";
 import { useRouter } from "next/navigation";
 
-export function ChallengeForm({ initialStatus, initialError }: { initialStatus?: LoginChallengeStatus; initialError?: string }) {
+export function ChallengeForm({ challengeId, initialStatus, initialError }: { challengeId?: string; initialStatus?: LoginChallengeStatus; initialError?: string }) {
   const router = useRouter();
   const [status, setStatus] = useState<LoginChallengeStatus | undefined>(initialStatus);
   const [error, setError] = useState<string | undefined>(initialError ? loginChallengeErrors[initialError] ?? "暂时无法读取验证状态，请重试。" : undefined);
@@ -13,14 +13,16 @@ export function ChallengeForm({ initialStatus, initialError }: { initialStatus?:
   const [now, setNow] = useState(initialStatus?.serverTime ?? 0);
   const [invalid, setInvalid] = useState(Boolean(initialError && ["INVALID_CHALLENGE", "CHALLENGE_EXPIRED", "CHALLENGE_LOCKED"].includes(initialError)));
   const [otp, setOtp] = useState("");
+  const query = challengeId ? `?challenge=${encodeURIComponent(challengeId)}` : "";
+  const callbackKey = loginChallengeCallbackKey(challengeId);
 
   async function loadStatus() {
     try {
-      const response = await fetch("/api/auth/hflive/challenge/status", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-      const data = await response.json();
+      const response = await fetch(`/api/auth/hflive/challenge/status${query}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setInvalid(response.status === 401);
-        setError(loginChallengeErrors[data.code] ?? "暂时无法读取验证状态，请重试。");
+        setError(response.status === 429 ? loginChallengeErrors.TOO_MANY_REQUESTS : loginChallengeErrors[data.code] ?? "暂时无法读取验证状态，请重试。");
         return;
       }
       setStatus(data); setNow(data.serverTime); setInvalid(false);
@@ -46,23 +48,32 @@ export function ChallengeForm({ initialStatus, initialError }: { initialStatus?:
     const trustDevice = event ? new FormData(event.currentTarget).get("trustDevice") === "on" : false;
     setPending(mode); setError(undefined); setNotice(undefined);
     try {
-      const response = await fetch(`/api/auth/hflive/challenge/${mode}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mode === "verify" ? { otp, trustDevice } : {}), signal: AbortSignal.timeout(15_000) });
+      const response = await fetch(`/api/auth/hflive/challenge/${mode}${query}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mode === "verify" ? { otp, trustDevice } : {}), signal: AbortSignal.timeout(15_000) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setInvalid(["INVALID_CHALLENGE", "CHALLENGE_EXPIRED", "CHALLENGE_LOCKED"].includes(data.code));
-        setError(loginChallengeErrors[data.code] ?? "暂时无法完成验证，请稍后重试。");
+        setError(loginChallengeErrors[data.code] ?? (response.status === 429 ? loginChallengeErrors.TOO_MANY_REQUESTS : "暂时无法完成验证，请稍后重试。"));
         if (data.code === "INVALID_OTP" && status) setStatus({ ...status, remainingAttempts: Math.max(0, status.remainingAttempts - 1) });
         if (mode === "resend") {
-          const latest = await fetch("/api/auth/hflive/challenge/status", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-          if (latest.ok) { const latestStatus = await latest.json(); setStatus(latestStatus); setNow(latestStatus.serverTime); }
+          try {
+            const latest = await fetch(`/api/auth/hflive/challenge/status${query}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+            if (latest.ok) { const latestStatus = await latest.json(); setStatus(latestStatus); setNow(latestStatus.serverTime); }
+          } catch {
+            // Preserve the response from the failed resend if refreshing status also fails.
+          }
         }
         return;
       }
       if (mode === "resend") {
         setStatus(data); setNow(data.serverTime); setOtp(""); setNotice("新的验证码已发送，请使用最新邮件中的验证码。");
       } else {
-        const callback = sessionStorage.getItem("hflive-login-callback");
-        sessionStorage.removeItem("hflive-login-callback");
+        let callback: string | null = null;
+        try {
+          callback = sessionStorage.getItem(callbackKey);
+          sessionStorage.removeItem(callbackKey);
+        } catch {
+          // The session is valid even when the browser blocks session storage.
+        }
         window.location.assign(callback || "/");
       }
     } catch { setError("无法连接验证服务，请检查网络后重试。你可以重新提交。"); }
@@ -85,12 +96,14 @@ export function ChallengeForm({ initialStatus, initialError }: { initialStatus?:
       {!invalid && !expired && !pending ? <button className="secondary-button" onClick={() => { setPending("loading"); setError(undefined); void loadStatus(); }}>重新读取验证状态</button> : null}
     </>}
     <a className="form-link" href="/sign-in" onClick={(event) => {
-      const callback = sessionStorage.getItem("hflive-login-callback");
-      if (!callback) return;
       try {
+        const callback = sessionStorage.getItem(callbackKey);
+        if (!callback) return;
         const target = new URL(callback, window.location.origin);
         if (target.origin === window.location.origin) { event.preventDefault(); router.push(`/sign-in?${new URLSearchParams({ callbackURL: target.href })}`); }
-      } catch { sessionStorage.removeItem("hflive-login-callback"); }
+      } catch {
+        // The link's default destination is the sign-in page.
+      }
     }}>返回登录</a>
   </>;
 }

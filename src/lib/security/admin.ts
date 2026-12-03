@@ -12,5 +12,5 @@ export async function requirePlatformAdmin() {
   if (actor?.platformRole !== "ADMIN" || actor.accountStatus !== "ACTIVE") {
     return { error: "FORBIDDEN" as const, status: 403 as const };
   }
-  return { actor };
+  return { actor, sessionId: session.session.id };
 }
