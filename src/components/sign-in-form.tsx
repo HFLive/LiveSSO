@@ -3,21 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { resolveLoginCallback } from "@/lib/login-callback";
+import { loginChallengeCallbackKey } from "@/lib/login-challenge-status";
 
-function getFriendlyError(code?: string) {
+function getFriendlyError(status: number, code?: string) {
+  if (status === 429) return "尝试次数过多，请稍后再试。";
   switch (code) {
     case "INVALID_EMAIL_OR_PASSWORD":
     case "INVALID_USERNAME_OR_PASSWORD":
     case "INVALID_CREDENTIALS":
       return "用户名、邮箱或密码不正确。";
-    case "TOO_MANY_REQUESTS":
-      return "尝试次数过多，请稍后再试。";
     case "USER_BANNED":
       return "此账号目前不可用，请联系管理员。";
     case "MAIL_DELIVERY_FAILED":
       return "验证邮件暂时发送失败，请稍后重新登录。";
     default:
-      return "暂时无法登录，请稍后重试。";
+      return status === 400 ? "请检查用户名、邮箱或密码的格式。" : "暂时无法登录，请稍后重试。";
   }
 }
 
@@ -30,12 +30,26 @@ export function SignInForm() {
   const [showPassword, setShowPassword] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
+  function showError(message: string) {
+    setError(message);
+    window.requestAnimationFrame(() => errorRef.current?.focus());
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    const normalizedIdentifier = identifier.trim();
+    if (!normalizedIdentifier || normalizedIdentifier.length > 254) {
+      showError(normalizedIdentifier ? "用户名或邮箱不能超过 254 个字符。" : "请输入用户名或邮箱。");
+      return;
+    }
+    if (password.length > 128) {
+      showError("密码不能超过 128 个字符。");
+      return;
+    }
     setError(undefined);
     setPending(true);
 
-    const normalizedIdentifier = identifier.trim();
     const callbackURL = resolveLoginCallback(window.location.href);
     try {
       const response = await fetch("/api/auth/hflive/sign-in", {
@@ -46,22 +60,28 @@ export function SignInForm() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(getFriendlyError(result.code));
-        window.requestAnimationFrame(() => errorRef.current?.focus());
+        showError(getFriendlyError(response.status, result.code));
         return;
       }
       if (result.challengeRequired) {
-        if (result.url) sessionStorage.setItem("hflive-login-callback", result.url);
-        else sessionStorage.removeItem("hflive-login-callback");
-        router.push("/verify-login");
+        const callbackKey = loginChallengeCallbackKey(result.challengeId);
+        try {
+          if (result.url) sessionStorage.setItem(callbackKey, result.url);
+          else sessionStorage.removeItem(callbackKey);
+        } catch {
+          // Verification still works when the browser blocks session storage.
+        }
+        const query = result.challengeId ? `?challenge=${encodeURIComponent(result.challengeId)}` : "";
+        router.push(`/verify-login${query}`);
         return;
       }
       if (result.url) window.location.assign(result.url);
       else router.replace("/");
       router.refresh();
-    } catch {
-      setError("无法连接登录服务，请检查网络后重试。");
-      window.requestAnimationFrame(() => errorRef.current?.focus());
+    } catch (cause) {
+      showError(cause instanceof DOMException && cause.name === "TimeoutError"
+        ? "登录请求超时，请稍后重试。"
+        : "无法连接登录服务，请检查网络后重试。");
     } finally {
       setPending(false);
     }
@@ -95,7 +115,6 @@ export function SignInForm() {
           onChange={(event) => setPassword(event.target.value)}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "sign-in-error" : undefined}
-          minLength={12}
           required
         /><button type="button" aria-label={showPassword ? "隐藏密码" : "显示密码"} aria-pressed={showPassword} onClick={() => setShowPassword((current) => !current)}>{showPassword ? "隐藏" : "显示"}</button></div>
       </div>

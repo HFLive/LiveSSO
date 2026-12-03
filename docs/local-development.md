@@ -72,6 +72,7 @@ pnpm test:phase4
 pnpm test:phase5
 pnpm test:email-change
 pnpm test:username
+pnpm test:admin-password-reset
 pnpm test:invitations
 ```
 
@@ -81,11 +82,13 @@ pnpm test:invitations
 
 `pnpm test:phase3` 还需要本地 Mailpit，验证受信设备换 IP 后直登、新设备邮件 OTP、选择保持登录后的会话期限和过期拒绝、枚举保护、数据库限流与公开注册关闭。
 
-该命令同时执行登录验证恢复专项，验证脱敏状态、并发重发与冷却、原期限和失败额度保留、旧码失效、终态/停用拒绝、发送失败恢复、同源校验与退出取消。恢复专项 mock 邮件故障；既有风险登录专项仍通过真实 SMTP 收件器读取邮件。浏览器验收另覆盖无有效验证直接访问、错码与重发、断网重试、账号切换、危险操作取消/确认，以及资料与后台的 1440/390/320px 布局。
+该命令同时执行登录验证恢复专项，验证脱敏状态、并发重发与冷却、原期限和失败额度保留、旧码失效、终态/停用拒绝、发送失败恢复、同源校验、退出取消、双标签页验证隔离、审计失败回滚和慢提醒邮件。恢复专项模拟邮件故障，并使用 disposable PostgreSQL 进行事务回滚测试；既有风险登录专项通过真实 SMTP 收件器读取邮件。浏览器验收另覆盖无有效验证直接访问、错码与重发、断网重试、账号切换、危险操作取消/确认，以及资料与后台的 1440/390/320px 布局。
 
 `pnpm test:email-change` 需要已执行全部 migration 的 disposable PostgreSQL，覆盖身份/来源/密码检查、OTP 锁定/过期/单次消费、并发回滚、占用与停用拒绝、邮件失败和资料事件。该测试 mock 邮件发送，不访问生产邮箱。
 
 `pnpm test:invitations` 需要已执行全部 migration 的 disposable PostgreSQL，验证管理员撤回邀请、释放邮箱与用户名预留、旧链接失效及并发终态。该测试不发送邮件。
+
+`pnpm test:admin-password-reset` 使用已迁移的 disposable PostgreSQL，验证操作者权限、旧会话与恢复链接失效、新旧密码登录、待验证状态清理及审计。该套件关闭邮件，涉及安全提醒的人工验收可使用本地收件器。
 
 `pnpm test:phase4` 需要本地 PostgreSQL，验证 client 审批、scope/redirect 拒绝、secret 摘要、Directory M2M token 和签名 outbox 投递。
 

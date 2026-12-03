@@ -1,20 +1,25 @@
 import { randomBytes, randomInt } from "node:crypto";
+import { runWithAdapter } from "@better-auth/core/context";
+import { prismaAdapter } from "better-auth/adapters/prisma";
 import { createAuthEndpoint, createAuthMiddleware } from "better-auth/api";
-import { setSessionCookie } from "better-auth/cookies";
+import { parseCookies, setSessionCookie } from "better-auth/cookies";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError } from "better-auth/api";
+import { after } from "next/server";
 import * as z from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { getSecurityHashSecret, getServerEnv } from "@/lib/env";
+import { LOGIN_CHALLENGE_COOKIE, loginChallengeCookieName } from "@/lib/login-challenge-status";
 import { isMailEnabled, sendSecurityNotice, sendTransactionalMail } from "@/lib/mail";
 import { loginCodeEmail } from "@/lib/mail-templates";
 import { prisma } from "@/lib/prisma";
 import { digestSensitiveValue } from "@/lib/security/digest";
 import { consumeLoginChallenge, recordLoginChallengeFailure } from "@/lib/security/domain-store";
 import { assessLoginRisk } from "@/lib/security/login-risk";
-import { getLoginChallengeStatus, rotateLoginChallengeOtp, LoginChallengeError } from "@/lib/security/login-challenge";
+import { getLoginChallengeStatus, rotateLoginChallengeOtp, LoginChallengeError, loginChallengeIdSchema } from "@/lib/security/login-challenge";
 
 const TRUST_COOKIE = "hflive_trusted_device";
-const CHALLENGE_COOKIE = "hflive_login_challenge";
+const challengeQuery = z.object({ challenge: loginChallengeIdSchema.optional() });
 const LOGIN_AUDIT_MS = 90 * 24 * 60 * 60 * 1_000;
 const CHALLENGE_MS = 10 * 60 * 1_000;
 export const TRUST_MS = 30 * 24 * 60 * 60 * 1_000;
@@ -40,9 +45,9 @@ async function audit(input: {
   request?: Request;
   metadata?: Record<string, string | number | boolean>;
   severity?: "INFO" | "WARNING" | "CRITICAL";
-}) {
+}, database: Prisma.TransactionClient = prisma) {
   const context = requestContext(input.request);
-  await prisma.auditEvent.create({
+  await database.auditEvent.create({
     data: {
       eventType: input.eventType,
       actorType: input.subjectUserId ? "USER" : "SYSTEM",
@@ -84,6 +89,24 @@ function safeCallbackURL(candidate?: string) {
   }
 }
 
+function challengeCookieNames(headers?: Headers) {
+  const cookies = parseCookies(headers?.get("cookie") ?? "");
+  const prefix = `${LOGIN_CHALLENGE_COOKIE}_`;
+  return [...cookies.keys()].filter((name) =>
+    name === LOGIN_CHALLENGE_COOKIE ||
+    (name.startsWith(prefix) && loginChallengeIdSchema.safeParse(name.slice(prefix.length)).success));
+}
+
+function sendLoginNoticeAfterResponse(email: string) {
+  const send = () => sendSecurityNotice(email, "检测到新设备或风险环境登录，邮箱验证码验证已通过。").catch(() => undefined);
+  try {
+    after(send);
+  } catch {
+    // Direct auth.handler calls have no Next.js lifecycle.
+    void send();
+  }
+}
+
 export function riskAuthPlugin(): BetterAuthPlugin {
   return {
     id: "hflive-risk-auth",
@@ -93,10 +116,18 @@ export function riskAuthPlugin(): BetterAuthPlugin {
         if (!isMailEnabled()) throw APIError.from(503, { code: "MAIL_DISABLED", message: "Account recovery is temporarily unavailable" });
         return;
       }
-      const binding = ctx.getCookie(CHALLENGE_COOKIE);
-      if (binding) await prisma.loginChallenge.updateMany({ where: { bindingDigest: digestSensitiveValue("login-challenge-binding", binding, getSecurityHashSecret()), status: "PENDING" }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+      const challenges = challengeCookieNames(ctx.headers ?? ctx.request?.headers);
+      const digests = challenges.flatMap((name) => {
+        const binding = ctx.getCookie(name);
+        return binding ? [digestSensitiveValue("login-challenge-binding", binding, getSecurityHashSecret())] : [];
+      });
+      if (digests.length) {
+        await prisma.loginChallenge.updateMany({ where: { bindingDigest: { in: digests }, status: "PENDING" }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+      }
     }) }], after: [{ matcher: (ctx) => ctx.path === "/sign-out", handler: createAuthMiddleware(async (ctx) => {
-      ctx.setCookie(CHALLENGE_COOKIE, "", cookieOptions(0));
+      for (const name of challengeCookieNames(ctx.headers ?? ctx.request?.headers)) {
+        ctx.setCookie(name, "", cookieOptions(0));
+      }
     }) }] },
     endpoints: {
       hfliveSignIn: createAuthEndpoint(
@@ -104,7 +135,7 @@ export function riskAuthPlugin(): BetterAuthPlugin {
         {
           method: "POST",
           body: z.object({
-            identifier: z.string().min(1).max(254),
+            identifier: z.string().trim().min(1).max(254),
             password: z.string().min(1).max(128),
             callbackURL: z.string().optional(),
           }),
@@ -112,7 +143,7 @@ export function riskAuthPlugin(): BetterAuthPlugin {
         async (ctx) => {
           assertRequestOrigin(ctx.request);
           const callbackURL = safeCallbackURL(ctx.body.callbackURL);
-          const identifier = ctx.body.identifier.trim().toLowerCase();
+          const identifier = ctx.body.identifier.toLowerCase();
           const user = await prisma.user.findFirst({
             where: identifier.includes("@") ? { email: identifier } : { username: identifier },
             include: { accounts: true },
@@ -181,14 +212,13 @@ export function riskAuthPlugin(): BetterAuthPlugin {
                 expiresAt: new Date(now.getTime() + CHALLENGE_MS),
               },
             });
+            const cookieName = loginChallengeCookieName(challenge.id);
             try {
               await sendTransactionalMail({ to: user.email, ...loginCodeEmail(otp, CHALLENGE_MS / 60_000) });
             } catch {
               await prisma.loginChallenge.updateMany({ where: { id: challenge.id, status: "PENDING" }, data: { status: "CANCELLED", cancelledAt: new Date() } });
-              ctx.setCookie(CHALLENGE_COOKIE, "", cookieOptions(0));
               throw APIError.from(502, { code: "MAIL_DELIVERY_FAILED", message: "Verification email could not be sent" });
             }
-            ctx.setCookie(CHALLENGE_COOKIE, binding, cookieOptions(CHALLENGE_MS / 1_000));
             await audit({
               eventType: "login.challenge.created",
               outcome: "SUCCESS",
@@ -196,7 +226,8 @@ export function riskAuthPlugin(): BetterAuthPlugin {
               request: ctx.request,
               metadata: { challengeId: challenge.id, riskReasons: riskReasons.join(",") },
             });
-            return ctx.json({ challengeRequired: true, methods: ["email_otp"], url: callbackURL });
+            ctx.setCookie(cookieName, binding, cookieOptions(CHALLENGE_MS / 1_000));
+            return ctx.json({ challengeRequired: true, challengeId: challenge.id, methods: ["email_otp"], url: callbackURL });
           }
 
           if (trustedValid && trusted) {
@@ -219,12 +250,13 @@ export function riskAuthPlugin(): BetterAuthPlugin {
         },
       ),
       hfliveChallengeStatus: createAuthEndpoint(
-        "/hflive/challenge/status", { method: "GET" }, async (ctx) => {
+        "/hflive/challenge/status", { method: "GET", query: challengeQuery }, async (ctx) => {
           ctx.setHeader("cache-control", "private, no-store");
-          const binding = ctx.getCookie(CHALLENGE_COOKIE);
+          const challengeId = ctx.query?.challenge;
+          const binding = ctx.getCookie(loginChallengeCookieName(challengeId));
           if (!binding) throw APIError.from("UNAUTHORIZED", { code: "INVALID_CHALLENGE", message: "Invalid challenge" });
           try {
-            return ctx.json(await getLoginChallengeStatus(prisma, digestSensitiveValue("login-challenge-binding", binding, getSecurityHashSecret())));
+            return ctx.json(await getLoginChallengeStatus(prisma, digestSensitiveValue("login-challenge-binding", binding, getSecurityHashSecret()), challengeId));
           } catch (error) {
             if (error instanceof LoginChallengeError) throw APIError.from("UNAUTHORIZED", { code: error.code, message: "Challenge unavailable" });
             throw error;
@@ -232,17 +264,18 @@ export function riskAuthPlugin(): BetterAuthPlugin {
         },
       ),
       hfliveResendChallenge: createAuthEndpoint(
-        "/hflive/challenge/resend", { method: "POST", body: z.object({}) }, async (ctx) => {
+        "/hflive/challenge/resend", { method: "POST", query: challengeQuery, body: z.object({}) }, async (ctx) => {
           assertRequestOrigin(ctx.request);
           ctx.setHeader("cache-control", "private, no-store");
-          const binding = ctx.getCookie(CHALLENGE_COOKIE);
+          const challengeId = ctx.query?.challenge;
+          const binding = ctx.getCookie(loginChallengeCookieName(challengeId));
           if (!binding || !isMailEnabled()) throw APIError.from("UNAUTHORIZED", { code: "INVALID_CHALLENGE", message: "Invalid challenge" });
           const bindingDigest = digestSensitiveValue("login-challenge-binding", binding, getSecurityHashSecret());
           const otp = String(randomInt(100000, 1000000));
           const otpDigest = digestSensitiveValue("login-otp", otp, getSecurityHashSecret());
           let challenge;
           try {
-            challenge = await rotateLoginChallengeOtp(prisma, { bindingDigest, otpDigest });
+            challenge = await rotateLoginChallengeOtp(prisma, { bindingDigest, challengeId, otpDigest });
           } catch (error) {
             if (error instanceof LoginChallengeError) throw APIError.from(error.code === "RESEND_LIMITED" ? 429 : 401, { code: error.code, message: "Challenge unavailable" });
             throw error;
@@ -255,28 +288,64 @@ export function riskAuthPlugin(): BetterAuthPlugin {
             throw APIError.from(502, { code: "MAIL_DELIVERY_FAILED", message: "Verification email could not be sent" });
           }
           await audit({ eventType: "login.challenge.resent", outcome: "SUCCESS", subjectUserId: challenge.userId, request: ctx.request });
-          return ctx.json(await getLoginChallengeStatus(prisma, bindingDigest));
+          return ctx.json(await getLoginChallengeStatus(prisma, bindingDigest, challengeId));
         },
       ),
       hfliveVerifyChallenge: createAuthEndpoint(
         "/hflive/challenge/verify",
         {
           method: "POST",
+          query: challengeQuery,
           body: z.object({ otp: z.string().regex(/^\d{6}$/), trustDevice: z.boolean().default(false) }),
         },
         async (ctx) => {
           assertRequestOrigin(ctx.request);
-          const binding = ctx.getCookie(CHALLENGE_COOKIE);
+          const challengeId = ctx.query?.challenge;
+          const cookieName = loginChallengeCookieName(challengeId);
+          const binding = ctx.getCookie(cookieName);
           if (!binding) throw APIError.from("UNAUTHORIZED", { code: "INVALID_CHALLENGE", message: "Invalid challenge" });
           const bindingDigest = digestSensitiveValue("login-challenge-binding", binding, getSecurityHashSecret());
-          const challenge = await prisma.loginChallenge.findUnique({ where: { bindingDigest }, include: { user: true } });
+          const challenge = await prisma.loginChallenge.findUnique({ where: { bindingDigest, id: challengeId }, include: { user: true } });
           if (!challenge) throw APIError.from("UNAUTHORIZED", { code: "INVALID_CHALLENGE", message: "Invalid challenge" });
-          const consumed = await consumeLoginChallenge(prisma, {
-            id: challenge.id,
-            bindingDigest,
-            otpDigest: digestSensitiveValue("login-otp", ctx.body.otp, getSecurityHashSecret()),
+          const rememberedUntil = ctx.body.trustDevice ? new Date(Date.now() + TRUST_MS) : undefined;
+          const deviceToken = rememberedUntil ? randomToken() : undefined;
+          const otpDigest = digestSensitiveValue("login-otp", ctx.body.otp, getSecurityHashSecret());
+          const session = await prisma.$transaction(async (transaction) => {
+            const consumed = await consumeLoginChallenge(transaction, { id: challenge.id, bindingDigest, otpDigest });
+            if (!consumed) return null;
+
+            const adapter = prismaAdapter(transaction, { provider: "postgresql" })(ctx.context.options);
+            const createdSession = await runWithAdapter(adapter, () => ctx.context.internalAdapter.createSession(
+              challenge.userId,
+              false,
+              rememberedUntil ? { expiresAt: rememberedUntil } : undefined,
+              true,
+            ));
+            if (!createdSession) throw APIError.from("INTERNAL_SERVER_ERROR", { code: "SESSION_FAILED", message: "Session failed" });
+
+            if (deviceToken && rememberedUntil) {
+              const requestDigests = requestContext(ctx.request);
+              await transaction.trustedDevice.create({
+                data: {
+                  userId: challenge.userId,
+                  tokenDigest: digestSensitiveValue("trusted-device-token", deviceToken, getSecurityHashSecret()),
+                  userAgentDigest: requestDigests.userAgentDigest,
+                  firstIpDigest: requestDigests.ipDigest,
+                  lastIpDigest: requestDigests.ipDigest,
+                  expiresAt: rememberedUntil,
+                },
+              });
+            }
+            await audit({
+              eventType: "login.completed",
+              outcome: "SUCCESS",
+              subjectUserId: challenge.userId,
+              request: ctx.request,
+              metadata: { challenged: true, trustedDevice: ctx.body.trustDevice },
+            }, transaction);
+            return createdSession;
           });
-          if (!consumed) {
+          if (!session) {
             const failed = await recordLoginChallengeFailure(prisma, { id: challenge.id, bindingDigest });
             const code = challenge.user.accountStatus !== "ACTIVE" ? "INVALID_CHALLENGE"
               : challenge.expiresAt <= new Date() ? "CHALLENGE_EXPIRED"
@@ -285,41 +354,12 @@ export function riskAuthPlugin(): BetterAuthPlugin {
             throw APIError.from("UNAUTHORIZED", { code, message: "Challenge verification failed" });
           }
 
-          const rememberedUntil = ctx.body.trustDevice ? new Date(Date.now() + TRUST_MS) : undefined;
-          const session = await ctx.context.internalAdapter.createSession(
-            challenge.userId,
-            false,
-            rememberedUntil ? { expiresAt: rememberedUntil } : undefined,
-            true,
-          );
-          if (!session) throw APIError.from("INTERNAL_SERVER_ERROR", { code: "SESSION_FAILED", message: "Session failed" });
-          if (rememberedUntil) {
-            const raw = randomToken();
-            const requestDigests = requestContext(ctx.request);
-            await prisma.trustedDevice.create({
-              data: {
-                userId: challenge.userId,
-                tokenDigest: digestSensitiveValue("trusted-device-token", raw, getSecurityHashSecret()),
-                userAgentDigest: requestDigests.userAgentDigest,
-                firstIpDigest: requestDigests.ipDigest,
-                lastIpDigest: requestDigests.ipDigest,
-                expiresAt: rememberedUntil,
-              },
-            });
-            ctx.setCookie(TRUST_COOKIE, raw, cookieOptions(TRUST_MS / 1_000));
-          }
-          await audit({
-            eventType: "login.completed",
-            outcome: "SUCCESS",
-            subjectUserId: challenge.userId,
-            request: ctx.request,
-            metadata: { challenged: true, trustedDevice: ctx.body.trustDevice },
-          });
+          if (deviceToken) ctx.setCookie(TRUST_COOKIE, deviceToken, cookieOptions(TRUST_MS / 1_000));
           await setSessionCookie(ctx, { session, user: challenge.user }, false, rememberedUntil
             ? { maxAge: TRUST_MS / 1_000 }
             : undefined);
-          ctx.setCookie(CHALLENGE_COOKIE, "", cookieOptions(0));
-          await sendSecurityNotice(challenge.user.email, "检测到新设备或风险环境登录，邮箱验证码验证已通过。" ).catch(() => undefined);
+          ctx.setCookie(cookieName, "", cookieOptions(0));
+          sendLoginNoticeAfterResponse(challenge.user.email);
           return ctx.json({ authenticated: true });
         },
       ),

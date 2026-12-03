@@ -10,6 +10,7 @@ export const auditEventLabels: Record<string, string> = {
   "user.profile.changed": "更新个人资料",
   "user.username.changed": "更改登录用户名",
   "user.identity-details.changed": "更新成员身份资料",
+  "user.password.reset": "重置成员密码",
   "user.status.changed": "更改账号状态",
   "user.email.change.requested": "申请更改邮箱",
   "user.email.change.cancelled": "取消更改邮箱",

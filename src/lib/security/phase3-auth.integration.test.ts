@@ -107,10 +107,12 @@ suite("Phase 3 credential and risk login integration", () => {
   it("requires an email OTP and keeps an opted-in session usable after eight idle days", async () => {
     const response = await signIn();
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ challengeRequired: true });
-    const setCookie = response.headers.get("set-cookie") ?? "";
-    const binding = /hflive_login_challenge=([^;]+)/.exec(setCookie)?.[1];
-    expect(binding).toBeTruthy();
+    const { challengeId, challengeRequired } = await response.json();
+    expect(challengeRequired).toBe(true);
+    const challengeCookie = response.headers.getSetCookie()
+      .find((value) => value.startsWith(`hflive_login_challenge_${challengeId}=`))
+      ?.split(";", 1)[0];
+    expect(Boolean(challengeCookie)).toBe(true);
 
     let otp: string | undefined;
     for (let attempt = 0; attempt < 20 && !otp; attempt += 1) {
@@ -126,9 +128,9 @@ suite("Phase 3 credential and risk login integration", () => {
     }
     expect(otp).toMatch(/^\d{6}$/);
 
-    const verified = await auth.handler(new Request("http://localhost:3000/api/auth/hflive/challenge/verify", {
+    const verified = await auth.handler(new Request(`http://localhost:3000/api/auth/hflive/challenge/verify?challenge=${challengeId}`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: "http://localhost:3000", cookie: `hflive_login_challenge=${binding}` },
+      headers: { "content-type": "application/json", origin: "http://localhost:3000", cookie: challengeCookie! },
       body: JSON.stringify({ otp, trustDevice: true }),
     }));
     expect(verified.status).toBe(200);
@@ -261,6 +263,11 @@ suite("Phase 3 credential and risk login integration", () => {
     expect(responses[0].status).toBe(401);
     expect(responses.some((response) => response.status === 429)).toBe(true);
     expect(responses.at(-1)?.status).toBe(429);
+  });
+
+  it("rejects a blank identifier after normalization", async () => {
+    const response = await signIn(undefined, { identifier: "   ", password, ip: `2001:db8:${runId.slice(0, 4)}:23::1` });
+    expect(response.status).toBe(400);
   });
 
   it("does not expose public sign-up", async () => {

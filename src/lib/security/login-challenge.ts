@@ -1,6 +1,8 @@
 import { Prisma, type PrismaClient, type LoginChallenge } from "@/generated/prisma/client";
+import * as z from "zod";
 
 export const LOGIN_RESEND_COOLDOWN_MS = 60_000;
+export const loginChallengeIdSchema = z.uuid();
 const MAX_RESENDS = 3;
 
 export class LoginChallengeError extends Error {
@@ -22,8 +24,9 @@ function assertPending(challenge: (LoginChallenge & { user: { accountStatus: str
 
 function resendKey(id: string) { return `hflive:login-resend:${id}`; }
 
-export async function getLoginChallengeStatus(database: PrismaClient, bindingDigest: string, now = new Date()) {
-  const challenge = await database.loginChallenge.findUnique({ where: { bindingDigest }, include: { user: { select: { accountStatus: true, email: true } } } });
+export async function getLoginChallengeStatus(database: PrismaClient, bindingDigest: string, challengeId?: string) {
+  const now = new Date();
+  const challenge = await database.loginChallenge.findUnique({ where: { bindingDigest, id: challengeId }, include: { user: { select: { accountStatus: true, email: true } } } });
   assertPending(challenge, now);
   const current = challenge!;
   const rate = await database.rateLimit.findUnique({ where: { key: resendKey(current.id) } });
@@ -37,12 +40,12 @@ export async function getLoginChallengeStatus(database: PrismaClient, bindingDig
   };
 }
 
-export async function rotateLoginChallengeOtp(database: PrismaClient, input: { bindingDigest: string; otpDigest: string; now?: Date }) {
+export async function rotateLoginChallengeOtp(database: PrismaClient, input: { bindingDigest: string; challengeId?: string; otpDigest: string; now?: Date }) {
   const now = input.now ?? new Date();
   return database.$transaction(async (transaction) => {
     // Share the row lock with verification's conditional UPDATE: a consumed challenge cannot be renewed.
     await transaction.$queryRaw(Prisma.sql`SELECT "id" FROM "loginChallenge" WHERE "bindingDigest" = ${input.bindingDigest} FOR UPDATE`);
-    const challenge = await transaction.loginChallenge.findUnique({ where: { bindingDigest: input.bindingDigest }, include: { user: { select: { accountStatus: true, email: true } } } });
+    const challenge = await transaction.loginChallenge.findUnique({ where: { bindingDigest: input.bindingDigest, id: input.challengeId }, include: { user: { select: { accountStatus: true, email: true } } } });
     assertPending(challenge, now);
     const current = challenge!;
     const key = resendKey(current.id);
