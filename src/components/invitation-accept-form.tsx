@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password-length";
 
 export function InvitationAcceptForm({ token, assignedUsername, identityLabel, realName }: { token: string; assignedUsername?: string; identityLabel: string | null; realName: string | null }) {
   const [error, setError] = useState<string>();
@@ -36,7 +37,7 @@ export function InvitationAcceptForm({ token, assignedUsername, identityLabel, r
       <div className="field"><label htmlFor="name">显示名</label><input id="name" name="name" maxLength={80} required /></div>
       <div className="field"><label htmlFor="username">用户名</label>{assignedUsername ? <><input id="username" value={assignedUsername} readOnly aria-describedby="username-help" /><p className="field-help" id="username-help">此用户名由管理员指定。</p></> : <input id="username" name="username" minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" autoCapitalize="none" required />}</div>
       {identityLabel || realName ? <div className="field"><span>管理员指定的身份资料</span><p className="field-help">{[identityLabel, realName].filter(Boolean).join(" · ")}</p></div> : null}
-      <div className="field"><label htmlFor="password">设置密码</label><input id="password" name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" required /></div>
+      <div className="field"><label htmlFor="password">设置密码（至少 {MIN_PASSWORD_LENGTH} 个字符）</label><input id="password" name="password" type="password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} autoComplete="new-password" required /></div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <button className="primary-button" disabled={pending}>{pending ? "正在创建…" : "创建账号"}</button>
     </form>

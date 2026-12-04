@@ -38,7 +38,7 @@ export async function resetMemberPassword(database: PrismaClient, input: {
     });
     if (credentials.count === 0) {
       await tx.account.create({
-        data: { userId: input.userId, providerId: "credential", accountId: user.email, password },
+        data: { userId: input.userId, providerId: "credential", accountId: input.userId, password },
       });
     }
 

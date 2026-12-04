@@ -5,6 +5,7 @@ import { jwt, username } from "better-auth/plugins";
 import { getServerEnv, getTrustedOrigins } from "@/lib/env";
 import { sendSecurityNotice, sendTransactionalMail } from "@/lib/mail";
 import { passwordResetEmail } from "@/lib/mail-templates";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password-length";
 import { prisma } from "@/lib/prisma";
 import { riskAuthPlugin, TRUST_MS } from "@/lib/risk-auth-plugin";
 import { profileEmailPlugin } from "@/lib/profile-email-plugin";
@@ -48,8 +49,8 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,
-    minPasswordLength: 12,
-    maxPasswordLength: 128,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
+    maxPasswordLength: MAX_PASSWORD_LENGTH,
     resetPasswordTokenExpiresIn: PASSWORD_RESET_HOURS * 60 * 60,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {

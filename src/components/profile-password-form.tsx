@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password-length";
 import { ProfileEditDialog } from "@/components/profile-edit-dialog";
 
 export function ProfilePasswordForm({ initialOpen, onNotice }: {
@@ -27,8 +28,8 @@ export function ProfilePasswordForm({ initialOpen, onNotice }: {
     event.preventDefault();
     if (busy) return;
     setError("");
-    if (newPassword.length < 12 || newPassword.length > 128) {
-      setError("新密码需要 12–128 个字符。");
+    if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > MAX_PASSWORD_LENGTH) {
+      setError(`新密码需要 ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} 个字符。`);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -68,11 +69,11 @@ export function ProfilePasswordForm({ initialOpen, onNotice }: {
     <ProfileEditDialog open={open} title="更改密码" description="修改后，其他 HFLive Auth 登录会话将退出。" busy={busy} onClose={close}>
       <form className="profile-dialog-form" onSubmit={submit}>
         <label htmlFor="profile-current-password">当前密码</label>
-        <input id="profile-current-password" data-profile-dialog-focus type="password" autoComplete="current-password" maxLength={128} required disabled={busy} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
-        <label htmlFor="profile-new-password">新密码</label>
-        <input id="profile-new-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={busy} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+        <input id="profile-current-password" data-profile-dialog-focus type="password" autoComplete="current-password" maxLength={MAX_PASSWORD_LENGTH} required disabled={busy} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+        <label htmlFor="profile-new-password">新密码（至少 {MIN_PASSWORD_LENGTH} 个字符）</label>
+        <input id="profile-new-password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required disabled={busy} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
         <label htmlFor="profile-confirm-password">确认新密码</label>
-        <input id="profile-confirm-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={busy} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+        <input id="profile-confirm-password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required disabled={busy} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="profile-dialog-actions">
           <button className="secondary-button" type="button" disabled={busy} onClick={close}>取消</button>

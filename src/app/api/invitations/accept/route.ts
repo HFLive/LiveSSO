@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { sendSecurityNotice } from "@/lib/mail";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password-length";
 import { prisma } from "@/lib/prisma";
 import { consumeInvitation } from "@/lib/security/domain-store";
 import { parseInvitationToken } from "@/lib/security/invitation-token";
@@ -11,7 +13,7 @@ const inputSchema = z.object({
   token: z.string().min(20).max(200),
   username: z.string().min(3).max(32).regex(/^[a-zA-Z0-9_]+$/).optional(),
   name: z.string().trim().min(1).max(80),
-  password: z.string().min(12).max(128),
+  password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
 });
 
 export async function POST(request: Request) {
@@ -35,8 +37,10 @@ export async function POST(request: Request) {
         select: { id: true },
       });
       if (reserved) throw new Error("INVALID_INVITATION");
+      const userId = randomUUID();
       const created = await transaction.user.create({
         data: {
+          id: userId,
           email: invitation.normalizedEmail,
           emailVerified: true,
           username: displayUsername.toLowerCase(),
@@ -46,7 +50,7 @@ export async function POST(request: Request) {
           realName: invitation.realName,
           platformRole: "USER",
           accounts: {
-            create: { providerId: "credential", accountId: invitation.normalizedEmail, password },
+            create: { providerId: "credential", accountId: userId, password },
           },
         },
       });

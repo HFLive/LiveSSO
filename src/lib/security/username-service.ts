@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { z } from "zod";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { credentialPassword } from "./credential-password";
 import { markOutboxPending } from "./outbox-pending";
 
 export const usernameSchema = z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_]+$/);
@@ -41,9 +42,10 @@ async function changeUsername(database: PrismaClient, input: { actorUserId: stri
     const actor = await tx.user.findUnique({ where: { id: input.actorUserId } });
     if (!actor || actor.accountStatus !== "ACTIVE" || (input.mode === "admin" && actor.platformRole !== "ADMIN")) throw new UsernameUpdateError("FORBIDDEN");
     if (input.mode === "self") {
-      const account = await tx.account.findFirst({ where: { userId: input.userId, providerId: "credential" }, select: { password: true } });
-      const valid = account?.password
-        ? await verifyPassword({ hash: account.password, password: input.password ?? "" })
+      const accounts = await tx.account.findMany({ where: { userId: input.userId, providerId: "credential" }, select: { accountId: true, password: true } });
+      const credential = credentialPassword(input.userId, accounts);
+      const valid = credential
+        ? await verifyPassword({ hash: credential, password: input.password ?? "" })
         : (await hashPassword(input.password ?? ""), false);
       if (!valid) throw new UsernameUpdateError("INVALID_PASSWORD");
     }

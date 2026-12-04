@@ -144,7 +144,7 @@ export async function requestEmailChange(
 
 /**
  * 用 OTP 确认邮箱更改：原子消费请求后，在同一事务内更新用户邮箱、
- * 邮箱验证状态、credential accountId，并为订阅 client 生成
+ * 邮箱验证状态，并为订阅 client 生成
  * user.profile.changed outbox 与审计。
  */
 export async function confirmEmailChange(
@@ -188,10 +188,6 @@ export async function confirmEmailChange(
         await transaction.user.update({
           where: { id: input.userId },
           data: { email: pending.newEmail, emailVerified: true },
-        });
-        await transaction.account.updateMany({
-          where: { userId: input.userId, providerId: "credential" },
-          data: { accountId: pending.newEmail },
         });
       }
 

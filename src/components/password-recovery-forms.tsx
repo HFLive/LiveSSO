@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password-length";
 
 export function ForgotPasswordForm() {
   const [done, setDone] = useState(false);
@@ -48,7 +49,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
   if (done) return <p className="form-success" role="status">密码已重置，其他会话已撤销。现在可以 <a href="/sign-in">登录</a>。</p>;
   return <form onSubmit={submit}>
-    <div className="field"><label htmlFor="password">新密码</label><input id="password" name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" required /></div>
+    <div className="field"><label htmlFor="password">新密码</label><input id="password" name="password" type="password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} autoComplete="new-password" required /></div>
     {error ? <p className="form-error" role="alert">{error}</p> : null}
     <button className="primary-button" disabled={pending}>{pending ? "正在重置…" : "重置密码"}</button>
   </form>;
