@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { AdminError } from "@/components/admin-feedback";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password-length";
 
 const resetErrors: Record<string, string> = {
-  INVALID_REQUEST: "新密码需要 12–128 个字符。",
+  INVALID_REQUEST: `新密码需要 ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} 个字符。`,
   UNAUTHORIZED: "请重新登录后再重置密码。",
   FORBIDDEN: "当前账号没有重置密码的权限。",
   USER_NOT_FOUND: "此成员已不存在。",
@@ -97,12 +98,12 @@ export function AdminPasswordResetForm({ userId, name, isSelf }: {
       <p id={`${id}-description`}>重置后，该成员的 HFLive Auth 登录会话将退出，受信设备将失效。请通过安全渠道告知成员新密码。</p>
       {open ? <form onSubmit={submit}>
         <div className="field">
-          <label htmlFor={`${id}-password`}>新密码（12–128 个字符）</label>
-          <input id={`${id}-password`} name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={pending} />
+          <label htmlFor={`${id}-password`}>新密码（{MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} 个字符）</label>
+          <input id={`${id}-password`} name="newPassword" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required disabled={pending} />
         </div>
         <div className="field">
           <label htmlFor={`${id}-confirmation`}>确认新密码</label>
-          <input id={`${id}-confirmation`} name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={pending} />
+          <input id={`${id}-confirmation`} name="confirmPassword" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required disabled={pending} />
         </div>
         <AdminError message={error} />
         <div className="confirm-actions">

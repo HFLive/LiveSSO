@@ -30,8 +30,9 @@ suite("email changes with PostgreSQL and auth endpoints", () => {
     context.skipCSRFCheck = false;
     context.skipOriginCheck = false;
     const { hashPassword } = await import("better-auth/crypto");
-    const user = await db.user.create({ data: { name: "Email test", email: oldEmail, emailVerified: true,
-      accounts: { create: { providerId: "credential", accountId: oldEmail, password: await hashPassword(password) } },
+    const id = randomUUID();
+    const user = await db.user.create({ data: { id, name: "Email test", email: oldEmail, emailVerified: true,
+      accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(password) } },
     } });
     userId = user.id;
     await db.rateLimit.deleteMany({ where: { key: { contains: "192.0.2.89" } } });
@@ -93,7 +94,7 @@ suite("email changes with PostgreSQL and auth endpoints", () => {
       await db.user.update({ where: { id: other.id }, data: { email: email("other") } });
       const results = await Promise.allSettled([confirmEmailChange(db, { userId, otpDigest: digest("race") }), confirmEmailChange(db, { userId, otpDigest: digest("race") })]);
       expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-      expect((await db.account.findFirstOrThrow({ where: { userId, providerId: "credential" } })).accountId).toBe(email("race"));
+      expect((await db.account.findFirstOrThrow({ where: { userId, providerId: "credential" } })).accountId).toBe(userId);
     } finally { await db.user.delete({ where: { id: other.id } }); }
   });
   it("rejects inactive users and invited addresses and writes outbox with the committed profile", async () => {

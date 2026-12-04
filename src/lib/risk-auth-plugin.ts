@@ -13,6 +13,7 @@ import { LOGIN_CHALLENGE_COOKIE, loginChallengeCookieName } from "@/lib/login-ch
 import { isMailEnabled, sendSecurityNotice, sendTransactionalMail } from "@/lib/mail";
 import { loginCodeEmail } from "@/lib/mail-templates";
 import { prisma } from "@/lib/prisma";
+import { credentialPassword } from "@/lib/security/credential-password";
 import { digestSensitiveValue } from "@/lib/security/digest";
 import { consumeLoginChallenge, recordLoginChallengeFailure } from "@/lib/security/domain-store";
 import { assessLoginRisk } from "@/lib/security/login-risk";
@@ -146,9 +147,9 @@ export function riskAuthPlugin(): BetterAuthPlugin {
           const identifier = ctx.body.identifier.toLowerCase();
           const user = await prisma.user.findFirst({
             where: identifier.includes("@") ? { email: identifier } : { username: identifier },
-            include: { accounts: true },
+            include: { accounts: { where: { providerId: "credential" }, select: { accountId: true, password: true } } },
           });
-          const credential = user?.accounts.find((account) => account.providerId === "credential")?.password;
+          const credential = user && credentialPassword(user.id, user.accounts);
           const valid = credential
             ? await ctx.context.password.verify({ hash: credential, password: ctx.body.password })
             : (await ctx.context.password.hash(ctx.body.password), false);

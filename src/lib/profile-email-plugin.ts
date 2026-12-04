@@ -8,6 +8,7 @@ import { getSecurityHashSecret } from "@/lib/env";
 import { sendSecurityNotice, sendTransactionalMail } from "@/lib/mail";
 import { emailChangeCodeEmail } from "@/lib/mail-templates";
 import { prisma } from "@/lib/prisma";
+import { credentialPassword } from "@/lib/security/credential-password";
 import { digestSensitiveValue } from "@/lib/security/digest";
 import {
   EMAIL_CHANGE_OTP_TTL_MS,
@@ -94,11 +95,11 @@ export function profileEmailPlugin(): BetterAuthPlugin {
           const session = await requireSession(ctx);
           const userId = session.user.id;
 
-          const account = await prisma.account.findFirst({
+          const accounts = await prisma.account.findMany({
             where: { userId, providerId: "credential" },
-            select: { password: true },
+            select: { accountId: true, password: true },
           });
-          const credential = account?.password;
+          const credential = credentialPassword(userId, accounts);
           const valid = credential
             ? await ctx.context.password.verify({ hash: credential, password: ctx.body.password })
             : (await ctx.context.password.hash(ctx.body.password), false);

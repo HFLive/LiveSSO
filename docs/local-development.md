@@ -131,6 +131,8 @@ pnpm db:deploy
 - Better Auth CLI generate 可能覆盖 schema；存在 HFLive 自定义模型后必须先生成到临时位置或严格审查 diff。
 - 不使用 `db push` 代替正式 migration。
 
+包含密码长度调整的版本同时包含凭据标识迁移。发布时执行 `pnpm db:deploy`，使已有凭据可由 Better Auth 的本人改密和密码恢复流程识别。迁移只更新凭据标识，已有密码和会话可继续使用。
+
 ## 完整 Docker 自部署验证
 
 ```bash

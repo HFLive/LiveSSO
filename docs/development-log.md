@@ -996,3 +996,10 @@
 - 登录与验证码页面识别无业务错误码的 HTTP 429，登录页校验去除首尾空格后的标识符和输入长度。验证码请求按各自的 ID、Cookie 和标签页回跳地址隔离。
 - PostgreSQL 事务覆盖验证码消费、Better Auth 会话、受信设备和登录审计。注入审计写入失败后仍可用原验证码完成登录。安全提醒移至 Next.js 响应后任务。
 - `pnpm validate`、`pnpm test:phase3`（19 项）、`pnpm build` 与完整 OIDC 授权码、PKCE、consent 和刷新检查通过。Chrome 在 1440 和 390 像素下检查键盘、错误反馈与横向溢出。用 Mailpit 在两个标签页分别接收及提交验证码，确认各自的回跳地址和登录安全提醒。
+
+## 2026-12-04 — 密码长度调整
+
+- 参照 [Google Workspace Directory API 的最短密码长度](https://developers.google.com/workspace/admin/directory/reference/rest/v1/users)，将 LiveSSO 新密码下限由 12 个字符降到 8 个字符，保留 128 个字符上限。Better Auth、邀请与管理员重置接口、表单和初始化命令复用同一配置。
+- 浏览器验收发现 Better Auth 1.7 用用户 UUID 查找改密凭据，受邀账号原先使用邮箱作为凭据标识。邀请和管理员补建凭据改用 UUID，邮箱更改保留凭据标识，已有账号通过数据迁移补齐。迁移保留已有 UUID 凭据、密码摘要和会话。
+- `pnpm validate` 通过 84 项常规测试，`pnpm build` 通过。隔离 PostgreSQL 上空库和已有凭据的迁移通过，认证、邀请、管理员重置、邮箱和用户名专项共 39 项通过。初始管理员命令拒绝 7 和 129 个字符并接受 8 个字符，使用该账号运行完整 `pnpm oidc:smoke` 通过。
+- Chrome 在 1440 和 390 像素下验证邀请设密、本人改密、管理员重置和找回重置，检查键盘提交、错误反馈和横向溢出。四个接口均拒绝 7 和 129 个字符并接受 8 个字符。

@@ -2,11 +2,12 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { isMailEnabled, sendSecurityNotice } from "@/lib/mail";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password-length";
 import { prisma } from "@/lib/prisma";
 import { requirePlatformAdmin } from "@/lib/security/admin";
 import { AdminPasswordResetError, resetMemberPassword } from "@/lib/security/admin-password-reset";
 
-const inputSchema = z.strictObject({ newPassword: z.string().min(12).max(128) });
+const inputSchema = z.strictObject({ newPassword: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH) });
 
 export async function POST(request: Request, context: { params: Promise<{ userId: string }> }) {
   if (request.headers.get("origin") !== new URL(request.url).origin) {

@@ -2,6 +2,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import * as z from "zod";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../src/lib/password-length";
 import { prisma } from "../src/lib/prisma";
 import { createInitialAdmin } from "../src/lib/security/bootstrap-admin";
 
@@ -24,8 +25,8 @@ if (!/^[a-z0-9_]{3,32}$/.test(username)) {
   throw new Error("BOOTSTRAP_USERNAME must be 3-32 characters using lowercase letters, numbers or underscores.");
 }
 
-if (password.length < 12 || password.length > 128) {
-  throw new Error("BOOTSTRAP_PASSWORD must be between 12 and 128 characters.");
+if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+  throw new Error(`BOOTSTRAP_PASSWORD must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`);
 }
 
 const userId = randomUUID();

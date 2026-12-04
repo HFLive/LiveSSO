@@ -87,14 +87,17 @@ suite("invitation management with PostgreSQL", () => {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ token, name: "受邀成员", password: "Disposable-invitation-test-password", identityLabel: "伪造", realName: "伪造" }),
       }))).status).toBe(400);
-      const request = () => new Request("http://localhost:3000/api/invitations/accept", {
+      const password = randomUUID().slice(0, 8);
+      const request = (newPassword: string) => new Request("http://localhost:3000/api/invitations/accept", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token, username: `Selected_${index}_${suffix}`, name: "受邀成员", password: "Disposable-invitation-test-password", identityLabel: "伪造", realName: "伪造" }),
+        body: JSON.stringify({ token, username: `Selected_${index}_${suffix}`, name: "受邀成员", password: newPassword, identityLabel: "伪造", realName: "伪造" }),
       });
-      const outcomes = await Promise.all([accept(request()), accept(request())]);
+      expect((await accept(request(password.slice(0, 7)))).status).toBe(400);
+      const outcomes = await Promise.all([accept(request(password)), accept(request(password))]);
       expect(outcomes.map((item) => item.status).sort()).toEqual([200, 400]);
       const user = await db.user.findUniqueOrThrow({ where: { email: targetEmail } });
       createdUserIds.push(user.id);
+      expect((await db.account.findFirstOrThrow({ where: { userId: user.id, providerId: "credential" } })).accountId).toBe(user.id);
       expect(user.username).toBe(`selected_${index}_${suffix}`);
       expect(user.identityLabel).toBe(index === 0 ? "教师" : null);
       expect(user.realName).toBe(index === 0 ? "示例姓名" : null);
