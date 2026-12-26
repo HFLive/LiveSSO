@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { AdminError } from "@/components/admin-feedback";
@@ -76,11 +80,11 @@ export function AdminPasswordResetForm({ userId, name, isSelf }: {
       <div>
         {isSelf
           ? <Link className="secondary-button" href="/profile?action=password">更改自己的密码</Link>
-          : <button className="secondary-button" type="button" onClick={() => {
+          : <Button variant="outline" className="secondary-button" type="button" onClick={() => {
             setDone(false);
             setError(undefined);
             setOpen(true);
-          }}>重置密码</button>}
+          }}>重置密码</Button>}
         {done ? <p className="form-success" role="status">密码已重置，成员的 HFLive Auth 登录会话已退出。</p> : null}
       </div>
     </section>
@@ -98,17 +102,17 @@ export function AdminPasswordResetForm({ userId, name, isSelf }: {
       <p id={`${id}-description`}>重置后，该成员的 HFLive Auth 登录会话将退出，受信设备将失效。请通过安全渠道告知成员新密码。</p>
       {open ? <form onSubmit={submit}>
         <div className="field">
-          <label htmlFor={`${id}-password`}>新密码（{MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} 个字符）</label>
-          <input id={`${id}-password`} name="newPassword" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required disabled={pending} />
+          <Label htmlFor={`${id}-password`}>新密码（{MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} 个字符）</Label>
+          <Input id={`${id}-password`} name="newPassword" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required disabled={pending} />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-confirmation`}>确认新密码</label>
-          <input id={`${id}-confirmation`} name="confirmPassword" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required disabled={pending} />
+          <Label htmlFor={`${id}-confirmation`}>确认新密码</Label>
+          <Input id={`${id}-confirmation`} name="confirmPassword" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required disabled={pending} />
         </div>
         <AdminError message={error} />
         <div className="confirm-actions">
-          <button ref={cancelRef} className="secondary-button" type="button" disabled={pending} onClick={() => setOpen(false)}>取消</button>
-          <button className="danger-button" type="submit" disabled={pending}>{pending ? "正在重置…" : "确认重置密码"}</button>
+          <Button variant="outline" ref={cancelRef} className="secondary-button" type="button" disabled={pending} onClick={() => setOpen(false)}>取消</Button>
+          <Button variant="destructive" className="danger-button" type="submit" disabled={pending}>{pending ? "正在重置…" : "确认重置密码"}</Button>
         </div>
       </form> : null}
     </dialog> : null}

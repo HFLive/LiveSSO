@@ -1,4 +1,6 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AdminError } from "@/components/admin-feedback";
@@ -41,7 +43,7 @@ export function InvitationList({ initialInvitations, emptyMessage = "暂无邀�
     finally { setPending(undefined); setConfirming(undefined); }
   }
   return <section className="invitation-list-panel" aria-label="邀请记录">
-    <div className="invitation-list-heading"><button type="button" className="admin-text-button" disabled={refreshing} onClick={() => { setError(undefined); refresh(); }}>{refreshing ? "刷新中…" : "刷新记录"}</button></div>
+    <div className="invitation-list-heading"><Button variant="ghost" type="button" className="admin-text-button" disabled={refreshing} onClick={() => { setError(undefined); refresh(); }}>{refreshing ? "刷新中…" : "刷新记录"}</Button></div>
     <AdminError message={error} />
     {message ? <p className="invitation-success" role="status" tabIndex={-1} ref={messageRef}>{message}</p> : null}
     {invitations.length === 0 ? <p className="admin-copy invitation-empty">{emptyMessage}</p> : <div className="invitation-records">{invitations.map((item) => {
@@ -51,7 +53,7 @@ export function InvitationList({ initialInvitations, emptyMessage = "暂无邀�
         <div className="invitation-record-main"><strong>{item.email}</strong><span className={status === "PENDING" ? "badge" : status === "REVOKED" ? "badge danger" : "badge muted"}>{labels[status]}</span></div>
         <div className="invitation-record-meta"><span>用户名 <code>{item.username ?? "未指定"}</code></span><span>发送 {formatter.format(new Date(item.createdAt))}</span><span>{status === "PENDING" ? "到期" : status === "ACCEPTED" ? "接受" : status === "REVOKED" ? "撤回" : "到期"} {formatter.format(new Date(status === "ACCEPTED" ? item.acceptedAt ?? item.expiresAt : status === "REVOKED" ? item.revokedAt ?? item.expiresAt : item.expiresAt))}</span></div>
         {item.identityLabel || item.realName ? <p className="field-help">身份资料：{[item.identityLabel, item.realName].filter(Boolean).join(" · ")}</p> : null}
-        {active ? <div className="invitation-record-actions">{confirming === item.id ? <><span>撤回后链接立即失效，用户名和邮箱释放。</span><button type="button" onClick={() => void revoke(item.id)} disabled={pending === item.id || refreshing}>{pending === item.id ? "撤回中…" : "确认撤回"}</button><button type="button" onClick={() => setConfirming(undefined)} disabled={pending === item.id || refreshing}>取消</button></> : <button type="button" onClick={() => setConfirming(item.id)}>撤回邀请</button>}</div> : null}
+        {active ? <div className="invitation-record-actions">{confirming === item.id ? <><span>撤回后链接立即失效，用户名和邮箱释放。</span><Button variant="ghost" type="button" onClick={() => void revoke(item.id)} disabled={pending === item.id || refreshing}>{pending === item.id ? "撤回中…" : "确认撤回"}</Button><Button variant="ghost" type="button" onClick={() => setConfirming(undefined)} disabled={pending === item.id || refreshing}>取消</Button></> : <Button variant="ghost" type="button" onClick={() => setConfirming(item.id)}>撤回邀请</Button>}</div> : null}
       </article>;
     })}</div>}
   </section>;

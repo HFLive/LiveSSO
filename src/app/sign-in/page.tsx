@@ -18,14 +18,11 @@ export default async function SignInPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [session, query] = await Promise.all([
-    auth.api.getSession({ headers: await headers() }),
-    searchParams,
-  ]);
+  const [session, query] = await Promise.all([auth.api.getSession({ headers: await headers() }), searchParams]);
   const current = new URL("/sign-in", getServerEnv().BETTER_AUTH_URL);
   for (const [key, value] of Object.entries(query)) {
-      if (Array.isArray(value)) value.forEach((item) => current.searchParams.append(key, item));
-      else if (value !== undefined) current.searchParams.set(key, value);
+    if (Array.isArray(value)) value.forEach((item) => current.searchParams.append(key, item));
+    else if (value !== undefined) current.searchParams.set(key, value);
   }
   if (session) {
     redirect(resolveAuthenticatedDestination(current.href));
@@ -34,12 +31,20 @@ export default async function SignInPage({
 
   return (
     <AuthFrame featured>
-        <h1 className="auth-title">登录你的账号</h1>
-        <p className="auth-copy">{applicationName ? <>登录后，继续前往 <strong className="auth-application">{applicationName}</strong>。</> : "登录后，管理资料或访问你的组织应用。"}</p>
+      <h1 className="auth-title">账号登录</h1>
+      <p className="auth-copy">
+        {applicationName ? (
+          <>
+            登录后，继续前往 <strong className="auth-application">{applicationName}</strong>。
+          </>
+        ) : (
+          "登录后可管理资料或访问组织应用。"
+        )}
+      </p>
 
-        <SignInForm />
+      <SignInForm />
 
-        <p className="auth-help">首次使用？<br />请通过管理员发送的邀请链接创建账号。</p>
+      <p className="auth-help">首次使用？请通过管理员的邀请链接加入。</p>
     </AuthFrame>
   );
 }

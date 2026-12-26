@@ -1,0 +1,36 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) source(none) prefix(tw);
+@import "tw-animate-css";
+@source "../components";
+@source "./**/*.tsx";
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant data-open (&[data-open]);
+@custom-variant data-closed (&[data-closed]);
+@theme inline {
+  --color-background: var(--surface);
+  --color-foreground: var(--text);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--surface);
+  --color-secondary: var(--surface-strong);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-hover);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--surface-hover);
+  --color-accent-foreground: var(--text);
+  --color-border: var(--line);
+  --color-input: var(--line-strong);
+  --color-ring: var(--accent);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: 6px;
+}
+@layer theme {
+  :where([data-slot]) {
+    border: 0 solid var(--line);
+  }
+}

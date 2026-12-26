@@ -1,0 +1,31 @@
+@import "tailwindcss" prefix(tw);
+@import "tw-animate-css";
+
+@custom-variant dark (&:where([data-design=orbit], [data-design=orbit] *));
+@custom-variant data-active (&[data-active]);
+@custom-variant data-open (&[data-open]);
+@custom-variant data-closed (&[data-closed]);
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--on-primary);
+  --color-secondary: var(--soft);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--soft);
+  --color-muted-foreground: var(--sub);
+  --color-accent: var(--soft);
+  --color-accent-foreground: var(--ink);
+  --color-border: var(--line);
+  --color-input: var(--edge);
+  --color-ring: var(--focus);
+  --color-popover: var(--paper);
+  --color-popover-foreground: var(--ink);
+  --color-destructive: var(--bad);
+  --radius-md: calc(var(--r) * 0.8);
+  --radius-lg: var(--r);
+  --radius-xl: calc(var(--r) * 1.4);
+}

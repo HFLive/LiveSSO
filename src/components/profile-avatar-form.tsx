@@ -1,5 +1,13 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+import { ArrowUpRight, AtSign, BadgeCheck, CalendarDays, IdCard, LockKeyhole, Mail, Pencil, ShieldCheck, UserRound } from "lucide-react";
+import { IdentityArt, PassSerial } from "@/components/identity-art";
+import { Badge } from "@/components/ui/badge";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import NextImage from "next/image";
 import { ProfileUsernameForm } from "@/components/profile-username-form";
@@ -189,31 +197,33 @@ export function ProfileAvatarForm({
       <AccountMenu name={name} email={profile.email} />
     </header>
 
+    <div className="profile-ticket">
     <div className="profile-hero">
       <div className="profile-avatar-action">
         <div className="avatar-frame">{picture ? <NextImage src={picture} alt="当前头像" width={160} height={160} unoptimized /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}</div>
-        {storageEnabled ? <button className="profile-inline-action" type="button" onClick={() => { setError(undefined); setAvatarOpen(true); }}>更改头像</button> : null}
+        {storageEnabled ? <Button variant="ghost" className="profile-inline-action" type="button" onClick={() => { setError(undefined); setAvatarOpen(true); }}>更改头像</Button> : null}
       </div>
       <div className="profile-hero-copy">
-        <p className="eyebrow">你的 HFLive 账号</p>
+
         <h2 className="profile-title"><span className="profile-title-name">{name}</span>{profile.platformRole === "ADMIN" && (profile.identityLabel || profile.realName) ? <small className="profile-identity-meta">({[profile.identityLabel, profile.realName].filter(Boolean).join(" ")})</small> : null}</h2>
         <p className="profile-handle">@{username ?? "未设置用户名"}</p>
         <p className="profile-hero-note">更新后的资料会同步到已连接的应用。</p>
       </div>
+      <IdentityArt /><PassSerial />
     </div>
 
-    {returnTo ? <Link className="profile-return-link" href={returnTo}>返回{returnAppName ?? "已连接的应用"} <span aria-hidden="true">↗</span></Link> : null}
-    <nav className="profile-section-nav" aria-label="资料设置">{([["basic", "基本资料"], ["security", "登录与安全"]] as const).map(([section, label]) => <Link key={section} href={sectionHref(section)} aria-current={activeSection === section ? "page" : undefined}>{label}</Link>)}</nav>
+    {returnTo ? <Link className="profile-return-link" href={returnTo}>返回{returnAppName ?? "已连接的应用"} <ArrowUpRight size={16} /></Link> : null}
+    <nav className="profile-section-nav" aria-label="资料设置">{([["basic", "基本资料"], ["security", "登录与安全"]] as const).map(([section, label]) => <Link key={section} href={sectionHref(section)} aria-current={activeSection === section ? "page" : undefined}>{section === "basic" ? <UserRound /> : <ShieldCheck />}{label}</Link>)}</nav>
     <div className="profile-grid">
       <div className="profile-details" id="basic" hidden={activeSection !== "basic"}>
         <div className="section-heading">
           <div><h2>基本资料</h2><p className="section-description">你在 HFLive 应用中展示的个人信息。</p></div>
         </div>
         <dl className="profile-data-list">
-          <div className="profile-name-row"><dt>显示名</dt><dd><span>{name}</span><button className="profile-inline-action" type="button" aria-label="更改显示名" onClick={() => { setNameDraft(name); setNameError(undefined); setNameOpen(true); }}>更改</button></dd></div>
-          {profile.platformRole === "ADMIN" ? <div><dt>身份资料</dt><dd>{[profile.identityLabel, profile.realName].filter(Boolean).join(" · ") || "管理员尚未设置"}</dd></div> : null}
-          {profile.platformRole === "ADMIN" ? <div><dt>账号类型</dt><dd>管理员</dd></div> : null}
-          <div><dt>加入时间</dt><dd>{new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeZone: "Asia/Shanghai" }).format(new Date(profile.createdAt))}</dd></div>
+          <div className="profile-name-row"><dt><UserRound aria-hidden="true" />显示名</dt><dd><span>{name}</span><Button variant="ghost" className="profile-inline-action" type="button" aria-label="更改显示名" onClick={() => { setNameDraft(name); setNameError(undefined); setNameOpen(true); }}><Pencil aria-hidden="true" />更改</Button></dd></div>
+          {profile.platformRole === "ADMIN" ? <div><dt><IdCard aria-hidden="true" />身份资料</dt><dd>{[profile.identityLabel, profile.realName].filter(Boolean).join(" · ") || "管理员尚未设置"}</dd></div> : null}
+          {profile.platformRole === "ADMIN" ? <div><dt><BadgeCheck aria-hidden="true" />账号类型</dt><dd>管理员</dd></div> : null}
+          <div><dt><CalendarDays aria-hidden="true" />加入时间</dt><dd>{new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeZone: "Asia/Shanghai" }).format(new Date(profile.createdAt))}</dd></div>
         </dl>
       </div>
       <div className="profile-details" id="security" hidden={activeSection !== "security"}>
@@ -221,24 +231,25 @@ export function ProfileAvatarForm({
           <div><h2>登录与安全</h2><p className="section-description">管理登录方式，保持账号安全。</p></div>
         </div>
         <dl className="profile-data-list">
-          <div><dt>登录用户名</dt><dd><span>@{username ?? "未设置"}</span><ProfileUsernameForm username={username} onUpdated={setUsername} onNotice={setNotice} /></dd></div>
-          <div><dt>邮箱</dt><dd>
-            <span className="profile-email-value">{profile.email}<small>{profile.emailVerified ? "已验证" : "未验证"}</small></span>
+          <div><dt><AtSign aria-hidden="true" />登录用户名</dt><dd><span>@{username ?? "未设置"}</span><ProfileUsernameForm username={username} onUpdated={setUsername} onNotice={setNotice} /></dd></div>
+          <div><dt><Mail aria-hidden="true" />邮箱</dt><dd>
+            <span className="profile-email-value">{profile.email}<Badge variant="outline">{profile.emailVerified ? "已验证" : "未验证"}</Badge></span>
             <ProfileEmailForm mailEnabled={mailEnabled} initialPending={pendingEmail} currentEmail={profile.email} onNotice={setNotice} />
           </dd></div>
-          <div id="password"><dt>密码</dt><dd><span>使用密码登录</span><ProfilePasswordForm initialOpen={initialPasswordOpen} onNotice={setNotice} /></dd></div>
+          <div id="password"><dt><LockKeyhole aria-hidden="true" />密码</dt><dd><span>使用密码登录</span><ProfilePasswordForm initialOpen={initialPasswordOpen} onNotice={setNotice} /></dd></div>
         </dl>
       </div>
 
     </div>
+    </div>
     <ProfileEditDialog open={nameOpen} title="更改显示名" description={`当前显示名：${name}`} busy={namePending} onClose={() => setNameOpen(false)}>
       <form className="profile-dialog-form" onSubmit={submitName}>
-        <label htmlFor="profile-new-name">显示名</label>
-        <input id="profile-new-name" data-profile-dialog-focus maxLength={80} required value={nameDraft} disabled={namePending} onChange={(event) => { setNameDraft(event.target.value); setNameError(undefined); }} />
+        <Label htmlFor="profile-new-name">显示名</Label>
+        <Input id="profile-new-name" data-profile-dialog-focus maxLength={80} required value={nameDraft} disabled={namePending} onChange={(event) => { setNameDraft(event.target.value); setNameError(undefined); }} />
         {nameError ? <p className="form-error" role="alert">{nameError}</p> : null}
         <div className="profile-dialog-actions">
-          <button className="secondary-button" type="button" disabled={namePending} onClick={() => setNameOpen(false)}>取消</button>
-          <button className="primary-button" type="submit" disabled={namePending || nameDraft.trim() === name}>{namePending ? "保存中…" : "保存显示名"}</button>
+          <Button variant="outline" className="secondary-button" type="button" disabled={namePending} onClick={() => setNameOpen(false)}>取消</Button>
+          <Button className="primary-button" type="submit" disabled={namePending || nameDraft.trim() === name}>{namePending ? "保存中…" : "保存显示名"}</Button>
         </div>
       </form>
     </ProfileEditDialog>
@@ -258,11 +269,11 @@ export function ProfileAvatarForm({
         <input ref={fileInputRef} className="profile-avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择新头像" onChange={(event) => { selectFile(event.target.files?.[0]); event.target.value = ""; }} />
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="profile-dialog-actions">
-          <button className="secondary-button" type="button" disabled={pending} onClick={() => fileInputRef.current?.click()}>{ready ? "重新选择" : "选择图片"}</button>
-          {ready ? <button className="primary-button" type="button" disabled={pending} onClick={submit}>{pending ? "保存中…" : "保存头像"}</button> : null}
+          <Button variant="outline" className="secondary-button" type="button" disabled={pending} onClick={() => fileInputRef.current?.click()}>{ready ? "重新选择" : "选择图片"}</Button>
+          {ready ? <Button className="primary-button" type="button" disabled={pending} onClick={submit}>{pending ? "保存中…" : "保存头像"}</Button> : null}
         </div>
       </div>
     </ProfileEditDialog> : null}
-    {notice ? <div className="profile-toast" role="status"><span>{notice}</span><button type="button" aria-label="关闭提示" onClick={() => setNotice(undefined)}>×</button></div> : null}
+    {notice ? <div className="profile-toast" role="status"><span>{notice}</span><Button variant="ghost" type="button" aria-label="关闭提示" onClick={() => setNotice(undefined)}>×</Button></div> : null}
   </section>;
 }

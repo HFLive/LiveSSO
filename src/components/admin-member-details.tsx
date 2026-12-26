@@ -1,4 +1,6 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminUsernameForm } from "@/components/admin-username-form";
@@ -35,7 +37,7 @@ export function AdminMemberDetails({ initialUser, isSelf }: { initialUser: Membe
     <section className="admin-detail-row"><div><h2>账号状态</h2><p className="admin-copy">{user.platformRole === "ADMIN" ? "平台管理员" : "组织成员"}</p></div><div>
       <span className={user.accountStatus === "ACTIVE" ? "badge" : "badge danger"}>{user.accountStatus === "ACTIVE" ? "正常" : "已停用"}</span>
       <p className="field-help">{isSelf ? "这是你当前使用的账号，不能停用。" : "停用后无法继续登录，当前平台会话会被撤销。"}</p>
-      <button className={user.accountStatus === "ACTIVE" ? "danger-button" : "secondary-button"} disabled={pending || isSelf} onClick={() => { setError(undefined); if (user.accountStatus === "ACTIVE") setConfirming(true); else void changeStatus(); }}>{pending ? "更新中…" : user.accountStatus === "ACTIVE" ? "停用账号" : "恢复账号"}</button>
+      <Button type="button" variant={user.accountStatus === "ACTIVE" ? "destructive" : "outline"} className={user.accountStatus === "ACTIVE" ? "danger-button" : "secondary-button"} disabled={pending || isSelf} onClick={() => { setError(undefined); if (user.accountStatus === "ACTIVE") setConfirming(true); else void changeStatus(); }}>{pending ? "更新中…" : user.accountStatus === "ACTIVE" ? "停用账号" : "恢复账号"}</Button>
       {!confirming ? <AdminError message={error} /> : null}{notice ? <p className="form-success" role="status">{notice}</p> : null}
     </div></section>
     <ConfirmAction open={confirming} title={`停用“${user.name}”？`} description="此成员将无法登录，当前 HFLive Auth 会话会被撤销。恢复账号后，成员需要重新登录。" label="确认停用账号" busy={pending} error={error} onCancel={() => { setConfirming(false); setError(undefined); }} onConfirm={() => void changeStatus()} />

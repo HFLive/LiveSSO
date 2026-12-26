@@ -1,4 +1,6 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 
@@ -23,9 +25,9 @@ export function AdminCredentialNotice({ credential, onDone }: { credential: Admi
   return <section className="secret-panel" role="status" tabIndex={-1} ref={ref}>
     <strong>请立即保存，仅显示一次</strong>
     <p className="admin-copy">离开页面后无法再次查看这些密钥。</p>
-    {[{ key: "client_id", label: "应用标识", value: credential.clientId }, { key: "client_secret", label: "应用密钥", value: credential.clientSecret }, { key: "webhook_secret", label: "签名密钥", value: credential.webhookSecret }].filter((field) => field.value).map((field) => <div className="credential-field" key={field.key}><span>{field.label} <code>{field.key}</code></span><div><code>{field.key === "client_id" || revealed ? field.value : "••••••••••••••••"}</code><button className="secondary-button" type="button" onClick={() => void copy(field.label, field.value!)}>复制{field.label}</button></div></div>)}
-    <button className="admin-text-button" type="button" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>{revealed ? "隐藏密钥" : "显示密钥"}</button>
+    {[{ key: "client_id", label: "应用标识", value: credential.clientId }, { key: "client_secret", label: "应用密钥", value: credential.clientSecret }, { key: "webhook_secret", label: "签名密钥", value: credential.webhookSecret }].filter((field) => field.value).map((field) => <div className="credential-field" key={field.key}><span>{field.label} <code>{field.key}</code></span><div><code>{field.key === "client_id" || revealed ? field.value : "••••••••••••••••"}</code><Button variant="outline" className="secondary-button" type="button" onClick={() => void copy(field.label, field.value!)}>复制{field.label}</Button></div></div>)}
+    <Button variant="ghost" className="admin-text-button" type="button" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>{revealed ? "隐藏密钥" : "显示密钥"}</Button>
     {notice ? <p className="field-help" role="status">{notice}</p> : null}
-    <button className="secondary-button" onClick={() => { releaseGuard(); onDone(); }}>我已保存</button>
+    <Button type="button" variant="outline" className="secondary-button" onClick={() => { releaseGuard(); onDone(); }}>我已保存</Button>
   </section>;
 }

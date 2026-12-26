@@ -1,5 +1,8 @@
 "use client";
 
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 export function ProfileEditDialog({
@@ -45,7 +48,7 @@ export function ProfileEditDialog({
         <h2 id={titleId}>{title}</h2>
         {description ? <p>{description}</p> : null}
       </div>
-      <button className="profile-dialog-close" type="button" aria-label="关闭" disabled={busy} onClick={onClose}>×</button>
+      <Button variant="ghost" className="profile-dialog-close" type="button" aria-label="关闭" disabled={busy} onClick={onClose}><X aria-hidden="true" /></Button>
     </div>
     {children}
   </dialog>;
