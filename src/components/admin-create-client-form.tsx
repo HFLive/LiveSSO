@@ -1,4 +1,9 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AdminCredentialNotice, AdminError, type AdminCredential } from "@/components/admin-feedback";
@@ -31,11 +36,11 @@ export function AdminCreateClientForm() {
   }
   if (credential) return <AdminCredentialNotice credential={credential} onDone={() => router.replace(`/admin/applications/${encodeURIComponent(credential.clientId)}`)} />;
   return <form className="admin-create-form" onSubmit={createClient} onChange={() => setDirty(true)}>
-    <div className="field"><label htmlFor="name">应用名称</label><input id="name" name="name" required minLength={2} maxLength={120} disabled={pending} /></div>
-    <div className="field"><label htmlFor="redirectUris">登录回调地址</label><textarea id="redirectUris" name="redirectUris" rows={3} placeholder="https://app.example/callback" disabled={pending} /><p className="field-help">每行一个完整地址，登录时必须精确匹配。</p></div>
+    <div className="field"><Label htmlFor="name">应用名称</Label><Input id="name" name="name" required minLength={2} maxLength={120} disabled={pending} /></div>
+    <div className="field"><Label htmlFor="redirectUris">登录回调地址</Label><Textarea id="redirectUris" name="redirectUris" rows={3} placeholder="https://app.example/callback" disabled={pending} /><p className="field-help">每行一个完整地址，登录时必须精确匹配。</p></div>
     <ClientScopeFields disabled={pending} />
-    <div className="field"><label htmlFor="webhookUrl">事件 Webhook（可选）</label><input id="webhookUrl" name="webhookUrl" type="url" placeholder="https://app.example/hflive/events" disabled={pending} /></div>
+    <div className="field"><Label htmlFor="webhookUrl">事件 Webhook（可选）</Label><Input id="webhookUrl" name="webhookUrl" type="url" placeholder="https://app.example/hflive/events" disabled={pending} /></div>
     <AdminError message={error} />
-    <button className="primary-button" disabled={pending}>{pending ? "创建中…" : "创建应用"}</button>
+    <Button type="submit" className="primary-button" disabled={pending}>{pending ? "创建中…" : "创建应用"}</Button>
   </form>;
 }

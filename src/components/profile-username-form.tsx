@@ -1,5 +1,11 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+import { Pencil } from "lucide-react";
+
 import { useState, type FormEvent } from "react";
 import { ProfileEditDialog } from "@/components/profile-edit-dialog";
 
@@ -50,7 +56,7 @@ export function ProfileUsernameForm({ username, onUpdated, onNotice }: { usernam
   }
 
   return <>
-    <button
+    <Button variant="ghost"
       className="profile-inline-action"
       type="button"
       aria-label="更改登录用户名"
@@ -60,18 +66,18 @@ export function ProfileUsernameForm({ username, onUpdated, onNotice }: { usernam
         setError("");
         setOpen(true);
       }}
-    >更改</button>
+    ><Pencil aria-hidden="true" />更改</Button>
     <ProfileEditDialog open={open} title="更改登录用户名" description={`当前用户名：@${username ?? "未设置"}`} busy={busy} onClose={() => setOpen(false)}>
       <form className="profile-dialog-form" onSubmit={submit}>
         <p className="fine-print">用户名由 3–32 位英文字母、数字或下划线组成。更改后请用新用户名登录。</p>
-        <label htmlFor="profile-new-username">新用户名</label>
-        <input id="profile-new-username" data-profile-dialog-focus autoComplete="username" maxLength={32} required value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
-        <label htmlFor="profile-username-password">当前密码</label>
-        <input id="profile-username-password" type="password" autoComplete="current-password" maxLength={128} required value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} />
+        <Label htmlFor="profile-new-username">新用户名</Label>
+        <Input id="profile-new-username" data-profile-dialog-focus autoComplete="username" maxLength={32} required value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
+        <Label htmlFor="profile-username-password">当前密码</Label>
+        <Input id="profile-username-password" type="password" autoComplete="current-password" maxLength={128} required value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} />
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="profile-dialog-actions">
-          <button className="secondary-button" type="button" disabled={busy} onClick={() => setOpen(false)}>取消</button>
-          <button className="primary-button" type="submit" disabled={busy}>{busy ? "保存中…" : "保存用户名"}</button>
+          <Button variant="outline" className="secondary-button" type="button" disabled={busy} onClick={() => setOpen(false)}>取消</Button>
+          <Button className="primary-button" type="submit" disabled={busy}>{busy ? "保存中…" : "保存用户名"}</Button>
         </div>
       </form>
     </ProfileEditDialog>

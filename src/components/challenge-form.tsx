@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { loginChallengeCallbackKey, loginChallengeErrors, type LoginChallengeStatus } from "@/lib/login-challenge-status";
 import { useRouter } from "next/navigation";
@@ -85,15 +89,15 @@ export function ChallengeForm({ challengeId, initialStatus, initialError }: { ch
     {status && !invalid && !expired ? <form onSubmit={submit} aria-busy={Boolean(pending)}>
       <p className="challenge-destination">验证码已发送至 <strong>{status.maskedEmail}</strong></p>
       <p className="field-help">有效期剩余 {Math.floor(expiresIn / 60)} 分 {String(expiresIn % 60).padStart(2, "0")} 秒 · 可尝试 {status.remainingAttempts} 次</p>
-      <div className="field"><label htmlFor="otp">6 位验证码</label><input id="otp" name="otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={otp} onChange={(event) => setOtp(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={error ? "challenge-error" : undefined} disabled={Boolean(pending)} /></div>
+      <div className="field"><Label htmlFor="otp">6 位验证码</Label><Input id="otp" name="otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={otp} onChange={(event) => setOtp(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={error ? "challenge-error" : undefined} disabled={Boolean(pending)} /></div>
       <label className="checkbox-row"><input name="trustDevice" type="checkbox" disabled={Boolean(pending)} />信任此设备并保持登录 30 天</label>
       {error ? <p className="form-error" role="alert" id="challenge-error">{error}</p> : null}
       {notice ? <p className="form-success" role="status">{notice}</p> : null}
-      <button className="primary-button" disabled={Boolean(pending)}>{pending === "verify" ? "正在验证…" : "验证并登录"}</button>
-      <button type="button" className="form-link text-button" disabled={Boolean(pending) || resendIn > 0 || !status.canResend} onClick={() => void submit()}>{pending === "resend" ? "正在发送…" : !status.canResend ? "重发次数已用完，请重新登录" : resendIn > 0 ? `${resendIn} 秒后可重新发送` : "重新发送验证码"}</button>
+      <Button type="submit" className="primary-button" disabled={Boolean(pending)}>{pending === "verify" ? "正在验证…" : "验证并登录"}</Button>
+      <Button variant="ghost" type="button" className="form-link text-button" disabled={Boolean(pending) || resendIn > 0 || !status.canResend} onClick={() => void submit()}>{pending === "resend" ? "正在发送…" : !status.canResend ? "重发次数已用完，请重新登录" : resendIn > 0 ? `${resendIn} 秒后可重新发送` : "重新发送验证码"}</Button>
     </form> : <>
       {expired ? <p className="form-error" role="alert">验证码已过期，请重新登录。</p> : error ? <p className="form-error" role="alert">{error}</p> : null}
-      {!invalid && !expired && !pending ? <button className="secondary-button" onClick={() => { setPending("loading"); setError(undefined); void loadStatus(); }}>重新读取验证状态</button> : null}
+      {!invalid && !expired && !pending ? <Button type="button" variant="outline" className="secondary-button" onClick={() => { setPending("loading"); setError(undefined); void loadStatus(); }}>重新读取验证状态</Button> : null}
     </>}
     <a className="form-link" href="/sign-in" onClick={(event) => {
       try {

@@ -7,6 +7,29 @@
 - Docker Desktop / Docker Engine + Compose
 - 可用端口：`3000`、`55432`、`51025`、`58025`、`59000`、`59001`
 
+## 正式界面验收
+
+正式应用已采用 C 版票根。根目录执行 `pnpm install --frozen-lockfile` 后，按[首次启动](#首次启动)说明准备数据库、运行 `pnpm dev`，访问 [登录页](http://localhost:3000/sign-in)。使用本地测试账号检查资料编辑、菜单和有权限的管理页面。Chrome 检查 1440、390、320 像素宽度、错误焦点、键盘操作和横向溢出，另验证花纹暂停、继续与系统减少动态效果。公共认证布局变更还须执行常规验证、构建和完整 OIDC smoke。
+
+同一个测试数据库复用已有 JWKS 时保持 `BETTER_AUTH_SECRET` 一致。每次随机生成密钥的隔离验收应使用新的 disposable 数据库，不要删除共享环境的密钥来修复测试配置。
+
+## 界面选型预览
+
+在仓库根目录执行以下命令。预览使用独立的 pnpm 依赖和 TypeScript 配置，无需启动 Next.js、Docker 或数据库。
+
+```bash
+cd prototypes/ui
+pnpm install --frozen-lockfile
+pnpm build
+pnpm preview
+```
+
+访问 [光轨](http://127.0.0.1:4186/#orbit/login)、[青屿](http://127.0.0.1:4186/#isle/login) 或 [票根](http://127.0.0.1:4186/#pass/login)，也可以直接打开构建产物 `dist/index.html`。底栏切换设计和页面，右侧关闭按钮收起底栏。仅使用虚构信息，填写任意非空用户名和模拟密码即可进入个人资料。资料修改在刷新后恢复，不会创建会话、发邮件或写入数据库。
+
+光轨和票根在底栏提供暂停、继续和重播按钮，重播保留表单输入。系统启用“减少动态效果”时自动使用静态画面并隐藏动效按钮。青屿保持静态。
+
+修改原型后在该目录运行 `pnpm build`，其中包含独立的严格类型检查。仓库根目录的 `pnpm validate` 仍检查正式应用，根目录 ESLint 同时检查原型源码。
+
 ## 首次启动
 
 ```bash

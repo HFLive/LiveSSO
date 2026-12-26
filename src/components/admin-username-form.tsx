@@ -1,4 +1,8 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useState, type FormEvent } from "react";
 
 export function AdminUsernameForm({ userId, username, onUpdated }: { userId: string; username: string | null; onUpdated: (username: string) => void }) {
@@ -24,11 +28,11 @@ export function AdminUsernameForm({ userId, username, onUpdated }: { userId: str
   }
   return <div className="username-editor">
     <code>{username ?? "未设置"}</code>
-    {!editing ? <button type="button" onClick={() => { setEditing(true); setSaved(false); setError(undefined); }}>修改用户名</button> : <form onSubmit={submit}>
-      <label htmlFor={`username-${userId}`}>新登录用户名</label>
-      <input id={`username-${userId}`} name="username" defaultValue={username ?? ""} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]{3,32}" autoCapitalize="none" autoComplete="off" spellCheck={false} aria-describedby={`username-help-${userId}`} disabled={pending} autoFocus />
+    {!editing ? <Button variant="ghost" type="button" onClick={() => { setEditing(true); setSaved(false); setError(undefined); }}>修改用户名</Button> : <form onSubmit={submit}>
+      <Label htmlFor={`username-${userId}`}>新登录用户名</Label>
+      <Input id={`username-${userId}`} name="username" defaultValue={username ?? ""} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]{3,32}" autoCapitalize="none" autoComplete="off" spellCheck={false} aria-describedby={`username-help-${userId}`} disabled={pending} autoFocus />
       <small id={`username-help-${userId}`}>3–32 位字母、数字或下划线，不区分大小写。保存后请使用新用户名登录，邮箱登录仍可用。</small>
-      <div className="compact-actions"><button disabled={pending}>{pending ? "保存中…" : "保存用户名"}</button><button type="button" disabled={pending} onClick={() => { setEditing(false); setError(undefined); }}>取消</button></div>
+      <div className="compact-actions"><Button type="submit" disabled={pending}>{pending ? "保存中…" : "保存用户名"}</Button><Button variant="ghost" type="button" disabled={pending} onClick={() => { setEditing(false); setError(undefined); }}>取消</Button></div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
     </form>}
     {saved ? <small role="status">用户名已保存</small> : null}

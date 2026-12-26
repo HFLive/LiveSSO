@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -60,12 +62,12 @@ export function ConsentForm() {
       ) : null}
 
       <div className="button-row">
-        <button className="secondary-button" type="button" onClick={() => decide(false)} disabled={Boolean(pending)}>
+        <Button variant="outline" className="secondary-button" type="button" onClick={() => decide(false)} disabled={Boolean(pending)}>
           {pending === "deny" ? "正在取消…" : "取消"}
-        </button>
-        <button className="primary-button" type="button" onClick={() => decide(true)} disabled={Boolean(pending)}>
+        </Button>
+        <Button className="primary-button" type="button" onClick={() => decide(true)} disabled={Boolean(pending)}>
           {pending === "accept" ? "正在继续…" : "允许"}
-        </button>
+        </Button>
       </div>
     </>
   );

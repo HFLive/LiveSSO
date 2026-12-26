@@ -1,5 +1,10 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { resolveLoginCallback } from "@/lib/login-callback";
@@ -79,9 +84,11 @@ export function SignInForm() {
       else router.replace("/");
       router.refresh();
     } catch (cause) {
-      showError(cause instanceof DOMException && cause.name === "TimeoutError"
-        ? "登录请求超时，请稍后重试。"
-        : "无法连接登录服务，请检查网络后重试。");
+      showError(
+        cause instanceof DOMException && cause.name === "TimeoutError"
+          ? "登录请求超时，请稍后重试。"
+          : "无法连接登录服务，请检查网络后重试。",
+      );
     } finally {
       setPending(false);
     }
@@ -90,33 +97,53 @@ export function SignInForm() {
   return (
     <form onSubmit={handleSubmit}>
       <div className="field">
-        <label htmlFor="identifier">用户名或邮箱</label>
-        <input
-          id="identifier"
-          name="identifier"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={identifier}
-          onChange={(event) => setIdentifier(event.target.value)}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? "sign-in-error" : undefined}
-          required
-        />
+        <Label htmlFor="identifier">用户名或邮箱</Label>
+        <div className="ticket-input">
+          <UserRound aria-hidden="true" />
+          <Input
+            placeholder="请输入用户名或邮箱"
+            id="identifier"
+            name="identifier"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "sign-in-error" : undefined}
+            required
+          />
+        </div>
       </div>
       <div className="field">
-        <div className="field-label-row"><label htmlFor="password">密码</label><a href="/forgot-password">忘记密码？</a></div>
-        <div className="password-field"><input
-          id="password"
-          name="password"
-          type={showPassword ? "text" : "password"}
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? "sign-in-error" : undefined}
-          required
-        /><button type="button" aria-label={showPassword ? "隐藏密码" : "显示密码"} aria-pressed={showPassword} onClick={() => setShowPassword((current) => !current)}>{showPassword ? "隐藏" : "显示"}</button></div>
+        <div className="field-label-row">
+          <Label htmlFor="password">密码</Label>
+          <a href="/forgot-password">忘记密码？</a>
+        </div>
+        <div className="ticket-input password-field">
+          <LockKeyhole aria-hidden="true" />
+          <Input
+            placeholder="请输入密码"
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "sign-in-error" : undefined}
+            required
+          />
+          <Button
+            variant="ghost"
+            type="button"
+            aria-label={showPassword ? "隐藏密码" : "显示密码"}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((current) => !current)}
+          >
+            {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          </Button>
+        </div>
       </div>
 
       {error ? (
@@ -125,9 +152,10 @@ export function SignInForm() {
         </p>
       ) : null}
 
-      <button className="primary-button" type="submit" disabled={pending}>
+      <Button className="primary-button" type="submit" disabled={pending}>
         {pending ? "正在登录…" : "登录"}
-      </button>
+        <ArrowRight aria-hidden="true" />
+      </Button>
     </form>
   );
 }

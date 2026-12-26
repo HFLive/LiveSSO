@@ -1,4 +1,8 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AdminCredentialNotice, AdminError, type AdminCredential } from "@/components/admin-feedback";
@@ -83,24 +87,24 @@ export function AdminClientSettings({ client, tab, initialWebhookStatus }: { cli
     {tab === "login" ? <section className="client-editor">
       <h2>登录设置</h2>
       <form onSubmit={saveLogin} onChange={() => setDirty(true)}>
-        <label>登录回调地址（每行一个）<textarea name="redirectUris" rows={4} defaultValue={client.redirectUris.join("\n")} disabled={busy} /></label>
+        <label>登录回调地址（每行一个）<Textarea name="redirectUris" rows={4} defaultValue={client.redirectUris.join("\n")} disabled={busy} /></label>
         <ClientScopeFields selected={client.scopes} disabled={busy} />
-        <div className="client-save-row"><button disabled={busy || !dirty}>{busy ? "保存中…" : "保存设置"}</button><small>保存会撤销此应用已有的令牌和授权。</small></div>
+        <div className="client-save-row"><Button type="submit" disabled={busy || !dirty}>{busy ? "保存中…" : "保存设置"}</Button><small>保存会撤销此应用已有的令牌和授权。</small></div>
       </form>
     </section> : tab === "events" ? <section className="client-editor">
       <h2>事件通知</h2><p className="webhook-note">{webhook ? "使用稳定的 HTTPS 地址接收事件。" : "添加接收地址后会生成一次性显示的签名密钥。"}</p>
       <form onSubmit={saveWebhook} onChange={() => setDirty(true)}>
-        <label>接收地址<input name="endpointUrl" type="url" defaultValue={webhook?.endpointUrl ?? ""} placeholder="https://app.example/api/internal/hflive/events" disabled={busy} /></label>
+        <label>接收地址<Input name="endpointUrl" type="url" defaultValue={webhook?.endpointUrl ?? ""} placeholder="https://app.example/api/internal/hflive/events" disabled={busy} /></label>
         <fieldset className="event-fields" disabled={busy}><legend>订阅的事件</legend>{[{ value: "user.status.changed", title: "账号状态变化", description: "成员停用或恢复时通知应用。" }, { value: "user.profile.changed", title: "个人资料变化", description: "显示名、头像等统一资料更新时通知应用。" }].map((item) => <label key={item.value}><input type="checkbox" name="eventTypes" value={item.value} defaultChecked={webhook ? webhook.eventTypes.includes(item.value) : true} /><span>{item.title}<code>{item.value}</code><small>{item.description}</small></span></label>)}</fieldset>
-        <button disabled={busy}>{busy ? "保存中…" : "保存事件设置"}</button>
+        <Button type="submit" disabled={busy}>{busy ? "保存中…" : "保存事件设置"}</Button>
       </form>
-      {webhook ? <div className="webhook-actions"><button className="danger-button" disabled={busy || dirty} onClick={() => requestAction("rotate_webhook_secret")}>轮换签名密钥</button><button disabled={busy} onClick={() => void refreshStatus()}>刷新投递状态</button></div> : null}
+      {webhook ? <div className="webhook-actions"><Button type="button" variant="destructive" className="danger-button" disabled={busy || dirty} onClick={() => requestAction("rotate_webhook_secret")}>轮换签名密钥</Button><Button type="button" variant="ghost" disabled={busy} onClick={() => void refreshStatus()}>刷新投递状态</Button></div> : null}
       {status ? <p className="webhook-health">事件投递：待处理 {status.counts.pending + status.counts.processing} · 成功 {status.counts.delivered}{status.counts.deadLetter > 0 ? <> · <span className="text-danger">需处理 {status.counts.deadLetter}</span></> : null}{status.recentFailures[0] ? <> · 最近失败 <span className="text-danger">{status.recentFailures[0].lastErrorCode ?? "DELIVERY_FAILED"}</span></> : null}</p> : null}
     </section> : <section className="client-editor">
       <h2>凭据与状态</h2>
       <p className="danger-zone-note">以下操作会影响正在使用此应用的成员。</p>
-      <div className="admin-setting-row danger-zone"><div><h3>应用状态 <span className={client.disabled ? "badge danger" : "badge"}>{client.disabled ? "已停用" : "已启用"}</span></h3><p className="field-help">停用将阻止应用继续登录，并撤销已有令牌。</p></div><button className={client.disabled ? "secondary-button" : "danger-button"} disabled={busy} onClick={() => requestAction(client.disabled ? "enable" : "disable")}>{client.disabled ? "启用应用" : "停用应用"}</button></div>
-      <div className="admin-setting-row danger-zone"><div><h3>应用密钥</h3><p className="field-help">轮换会撤销已有令牌。新密钥仅显示一次，请及时更新应用配置。</p></div><button className="danger-button" disabled={busy} onClick={() => requestAction("rotate_secret")}>轮换密钥</button></div>
+      <div className="admin-setting-row danger-zone"><div><h3>应用状态 <span className={client.disabled ? "badge danger" : "badge"}>{client.disabled ? "已停用" : "已启用"}</span></h3><p className="field-help">停用将阻止应用继续登录，并撤销已有令牌。</p></div><Button type="button" variant={client.disabled ? "outline" : "destructive"} className={client.disabled ? "secondary-button" : "danger-button"} disabled={busy} onClick={() => requestAction(client.disabled ? "enable" : "disable")}>{client.disabled ? "启用应用" : "停用应用"}</Button></div>
+      <div className="admin-setting-row danger-zone"><div><h3>应用密钥</h3><p className="field-help">轮换会撤销已有令牌。新密钥仅显示一次，请及时更新应用配置。</p></div><Button type="button" variant="destructive" className="danger-button" disabled={busy} onClick={() => requestAction("rotate_secret")}>轮换密钥</Button></div>
     </section>}
     <ConfirmAction open={Boolean(confirming)} title={confirmation?.title ?? ""} description={confirmation?.description ?? ""} label={confirmation?.label ?? "确认"} busy={busy} error={error} onCancel={() => { setConfirming(undefined); setError(undefined); }} onConfirm={() => { if (confirming) void action(confirming.action, confirming.data); }} />
   </div>;
