@@ -6,4 +6,5 @@
 | --- | --- | --- | --- |
 | 账号登录 | [1440px](./signin-1440.png) | [390px](./signin-390.png) | [320px](./signin-320.png) |
 | 个人资料 | [1440px](./basic-1440.png) | [390px](./basic-390.png) | [320px](./basic-320.png) |
+| 头像裁切 | [1280px](./avatar-1280.png) | [390px 弹窗](./avatar-390.png) | [320px 弹窗](./avatar-320.png) |
 | 成员管理 | [1440px](./members-1440.png) | [390px](./members-390.png) | [320px](./members-320.png) |
