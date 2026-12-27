@@ -8,8 +8,8 @@ import { ArrowUpRight, AtSign, BadgeCheck, CalendarDays, IdCard, LockKeyhole, Ma
 import { IdentityArt, PassSerial } from "@/components/identity-art";
 import { Badge } from "@/components/ui/badge";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import NextImage from "next/image";
+import { useEffect, useState, type FormEvent } from "react";
+import { ProfileAvatarEditor } from "@/components/profile-avatar-editor";
 import { ProfileUsernameForm } from "@/components/profile-username-form";
 import { ProfileEmailForm } from "@/components/profile-email-form";
 import { ProfilePasswordForm } from "@/components/profile-password-form";
@@ -17,8 +17,6 @@ import { ProfileEditDialog } from "@/components/profile-edit-dialog";
 import { PageBackLink } from "@/components/page-back-link";
 import Link from "next/link";
 import { AccountMenu } from "@/components/account-menu";
-
-const OUTPUT_SIZE = 512;
 
 type ProfileDetails = {
   name: string;
@@ -52,115 +50,31 @@ export function ProfileAvatarForm({
   initialPasswordOpen: boolean;
   activeSection: "basic" | "security";
 }) {
-  const imageRef = useRef<HTMLImageElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const objectUrlRef = useRef<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [picture, setPicture] = useState(initialPicture);
   const [name, setName] = useState(profile.name);
   const [username, setUsername] = useState(profile.username);
   const [nameDraft, setNameDraft] = useState(profile.name);
   const [nameOpen, setNameOpen] = useState(false);
-  const [avatarOpen, setAvatarOpen] = useState(false);
   const [notice, setNotice] = useState<string>();
   const [namePending, setNamePending] = useState(false);
   const [nameError, setNameError] = useState<string>();
-  const [zoom, setZoom] = useState(1);
-  const [offsetX, setOffsetX] = useState(0);
-  const [offsetY, setOffsetY] = useState(0);
-  const [ready, setReady] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
+
   function sectionHref(section: "basic" | "security") {
     const query = new URLSearchParams({ tab: section });
     if (returnTo) query.set("returnTo", returnTo);
     return `/profile?${query}`;
   }
 
-  function draw() {
-    const image = imageRef.current;
-    const canvas = canvasRef.current;
-    if (!image || !canvas) return;
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    const baseScale = Math.max(OUTPUT_SIZE / image.naturalWidth, OUTPUT_SIZE / image.naturalHeight);
-    const scale = baseScale * zoom;
-    const width = image.naturalWidth * scale;
-    const height = image.naturalHeight * scale;
-    const overflowX = Math.max(0, width - OUTPUT_SIZE);
-    const overflowY = Math.max(0, height - OUTPUT_SIZE);
-    const x = -overflowX / 2 + (offsetX / 100) * (overflowX / 2);
-    const y = -overflowY / 2 + (offsetY / 100) * (overflowY / 2);
-    context.clearRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
-    context.drawImage(image, x, y, width, height);
-  }
-
-  useEffect(draw, [zoom, offsetX, offsetY, ready]);
-  useEffect(() => () => { if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current); }, []);
   useEffect(() => {
     if (!notice) return;
     const timeout = window.setTimeout(() => setNotice(undefined), 6000);
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  function closeAvatar() {
-    setAvatarOpen(false);
-    setReady(false);
-    setError(undefined);
-    imageRef.current = null;
-    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-    objectUrlRef.current = null;
-  }
-
-  function selectFile(file?: File) {
-    setError(undefined);
-    if (!file) return;
-    if (file.size > 8 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("请选择小于 8 MiB 的 JPEG、PNG 或 WebP 图片。");
-      return;
-    }
-    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-    const url = URL.createObjectURL(file);
-    objectUrlRef.current = url;
-    const image = new window.Image();
-    image.onload = () => {
-      if (objectUrlRef.current !== url) return;
-      imageRef.current = image;
-      setZoom(1);
-      setOffsetX(0);
-      setOffsetY(0);
-      setReady(true);
-    };
-    image.onerror = () => {
-      if (objectUrlRef.current === url) setError("无法读取这张图片。");
-    };
-    image.src = url;
-  }
-
-  async function submit() {
-    const canvas = canvasRef.current;
-    if (!canvas || !ready) return;
-    setPending(true);
-    setError(undefined);
-    try {
-      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("encode")), "image/webp", 0.9));
-      const body = new FormData();
-      body.set("avatar", blob, "avatar.webp");
-      const response = await fetch("/api/profile/avatar", { method: "POST", body });
-      const result = await response.json() as { picture?: string; error?: string };
-      if (!response.ok || !result.picture) throw new Error(result.error || "头像保存失败。");
-      setPicture(result.picture);
-      closeAvatar();
-      if (returnTo) {
-        window.location.assign(returnTo);
-        return;
-      }
-      setNotice("头像已更新。已连接的应用将使用新头像。");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "头像保存失败。");
-    } finally {
-      setPending(false);
-    }
+  function avatarSaved(url: string) {
+    setPicture(url);
+    if (returnTo) window.location.assign(returnTo);
+    else setNotice("头像已更新。已连接的应用将使用新头像。");
   }
 
   async function submitName(event: FormEvent<HTMLFormElement>) {
@@ -199,10 +113,7 @@ export function ProfileAvatarForm({
 
     <div className="profile-ticket">
     <div className="profile-hero">
-      <div className="profile-avatar-action">
-        <div className="avatar-frame">{picture ? <NextImage src={picture} alt="当前头像" width={160} height={160} unoptimized /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}</div>
-        {storageEnabled ? <Button variant="ghost" className="profile-inline-action" type="button" onClick={() => { setError(undefined); setAvatarOpen(true); }}>更改头像</Button> : null}
-      </div>
+      <ProfileAvatarEditor name={name} picture={picture} enabled={storageEnabled} onSaved={avatarSaved} />
       <div className="profile-hero-copy">
 
         <h2 className="profile-title"><span className="profile-title-name">{name}</span>{profile.platformRole === "ADMIN" && (profile.identityLabel || profile.realName) ? <small className="profile-identity-meta">({[profile.identityLabel, profile.realName].filter(Boolean).join(" ")})</small> : null}</h2>
@@ -253,27 +164,6 @@ export function ProfileAvatarForm({
         </div>
       </form>
     </ProfileEditDialog>
-    {storageEnabled ? <ProfileEditDialog open={avatarOpen} title="更改头像" busy={pending} onClose={closeAvatar}>
-      <div className="profile-avatar-dialog-body">
-        {!ready ? <div className="profile-avatar-pick">
-          <div className="avatar-frame">{picture ? <NextImage src={picture} alt="当前头像" width={160} height={160} unoptimized /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}</div>
-          <p className="fine-print">选择 JPEG、PNG 或 WebP 图片，最大 8 MiB。</p>
-        </div> : <>
-          <canvas ref={canvasRef} width={OUTPUT_SIZE} height={OUTPUT_SIZE} className="crop-canvas ready" aria-label="头像裁切预览" />
-          <div className="crop-controls">
-            <label>缩放 <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
-            <label>水平位置 <input type="range" min="-100" max="100" value={offsetX} onChange={(event) => setOffsetX(Number(event.target.value))} /></label>
-            <label>垂直位置 <input type="range" min="-100" max="100" value={offsetY} onChange={(event) => setOffsetY(Number(event.target.value))} /></label>
-          </div>
-        </>}
-        <input ref={fileInputRef} className="profile-avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择新头像" onChange={(event) => { selectFile(event.target.files?.[0]); event.target.value = ""; }} />
-        {error ? <p className="form-error" role="alert">{error}</p> : null}
-        <div className="profile-dialog-actions">
-          <Button variant="outline" className="secondary-button" type="button" disabled={pending} onClick={() => fileInputRef.current?.click()}>{ready ? "重新选择" : "选择图片"}</Button>
-          {ready ? <Button className="primary-button" type="button" disabled={pending} onClick={submit}>{pending ? "保存中…" : "保存头像"}</Button> : null}
-        </div>
-      </div>
-    </ProfileEditDialog> : null}
     {notice ? <div className="profile-toast" role="status"><span>{notice}</span><Button variant="ghost" type="button" aria-label="关闭提示" onClick={() => setNotice(undefined)}>×</Button></div> : null}
   </section>;
 }
